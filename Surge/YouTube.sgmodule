@@ -1,6 +1,6 @@
 
-#!name=油管增强
-#!desc=油管增强，基于 Maasea's code（Apache-2.0）
+#!name=油管广告
+#!desc=油管广告，基于 Maasea's code（Apache-2.0）
 #!category=gholts
 #!arguments=block_upload:true,block_shorts:false,auto_hd:true,block_games:true,block_vertical_live:false,jump_ahead:true,block_store:true,block_ai:true
 #!arguments-desc=block_upload\n  └ 移除上传标签页\nblock_shorts\n  └ 移除 Shorts 标签页\nauto_hd\n  └ 优先选择较高的视频画质\nblock_games\n  └ 移除首页的 Playables 游戏内容\nblock_vertical_live\n  └ 移除首页的竖屏直播内容\njump_ahead\n  └ 启用 Jump Ahead（跳过片段）按钮\nblock_store\n  └ 移除创作者商店、商品卡片及浮层\nblock_ai\n  └ 移除 Ask、AI 摘要及相关控件
