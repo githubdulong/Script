@@ -47,7 +47,7 @@ export const PROVIDERS = {
 		model: "gemini-2.5-flash",
 		vision: true,
 		site: "https://gemini.google.com",
-		image: { model: "imagen-3.0-generate-002", body: () => ({ response_format: "b64_json" }) },
+		image: { model: "imagen-3.0-generate-002", body: model => (/^imagen/i.test(model) ? { response_format: "b64_json" } : {}) },
 	},
 	deepseek: { label: "DeepSeek", arg: "DeepSeek", format: "openai", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat", vision: false, site: "https://chat.deepseek.com" },
 	// 地址、格式、模型名都由用户在模块参数里填

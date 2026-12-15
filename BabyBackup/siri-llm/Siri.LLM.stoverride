@@ -13,7 +13,7 @@ http:
     - oauth2-open.qianwen.com
     - yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com
   script:
-    - match: '^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/responses(?:\?.*)?$'
+    - match: '^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[^\/]+\/)?responses(?:\?.*)?$'
       name: SiriLLM.request
       type: request
       require-body: true

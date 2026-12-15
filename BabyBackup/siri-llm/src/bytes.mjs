@@ -3,9 +3,9 @@
  */
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-/** 字符 → 6 位数值；同时接受 URL 安全写法的 - 和 _ */
+/** 字符 → 6 位数值（非 base64 字符与补位 = 均为 255）；同时接受 URL 安全写法的 - 和 _ */
 const LOOKUP = (() => {
-	const table = new Uint8Array(128);
+	const table = new Uint8Array(128).fill(255);
 	for (let i = 0; i < ALPHABET.length; i++) table[ALPHABET.charCodeAt(i)] = i;
 	table[45] = 62;
 	table[95] = 63;
@@ -36,18 +36,27 @@ export function bytesToBase64(bytes) {
 }
 
 /**
- * base64 文本 → 字节。空白、换行、= 补位都会被忽略，也接受 URL 安全写法。
+ * base64 文本 → 字节。空白、换行、= 补位直接在遍历时跳过，避免对数 MB 大图再分配一份清洗后的长字符串。
  * @param {string} text base64 文本
  * @returns {Uint8Array} 解码后的字节
  */
 export function base64ToBytes(text) {
-	const clean = text.replace(/[^A-Za-z0-9+/_-]/g, "");
-	const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+	const len = text.length;
+	let valid = 0;
+	for (let i = 0; i < len; i++) {
+		const code = text.charCodeAt(i);
+		if (code < 128 && LOOKUP[code] !== 255) valid++;
+	}
+	const out = new Uint8Array(Math.floor((valid * 3) / 4));
 	let written = 0;
 	let buffer = 0;
 	let bits = 0;
-	for (let i = 0; i < clean.length; i++) {
-		buffer = (buffer << 6) | LOOKUP[clean.charCodeAt(i)];
+	for (let i = 0; i < len; i++) {
+		const code = text.charCodeAt(i);
+		if (code >= 128) continue;
+		const val = LOOKUP[code];
+		if (val === 255) continue;
+		buffer = (buffer << 6) | val;
 		bits += 6;
 		if (bits >= 8) {
 			bits -= 8;
@@ -55,7 +64,7 @@ export function base64ToBytes(text) {
 			buffer &= (1 << bits) - 1;
 		}
 	}
-	return out.subarray(0, written);
+	return written === out.length ? out : out.subarray(0, written);
 }
 
 /**

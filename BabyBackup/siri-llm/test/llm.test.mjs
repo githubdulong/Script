@@ -242,3 +242,34 @@ test("callModel：可以指定系统提示词（写作工具用自己的），�
 	await callModel(claude, [text("x")], { system: "Claude 用的另一份" });
 	assert.ok(up.requests[2].body.system.startsWith("Claude 用的另一份\n\n当前时间："));
 });
+
+test("callModel：遇到 Read stream EOF 等瞬时断流且剩余预算充足时自动重试一次；剩余预算不足或超时不重试", async t => {
+	const originalPost = globalThis.$httpClient.post;
+	t.after(() => {
+		globalThis.$httpClient.post = originalPost;
+	});
+	const seen = [];
+	globalThis.$httpClient.post = (opts, cb) => {
+		seen.push(opts);
+		if (seen.length === 1) return cb("Read stream EOF");
+		cb(null, { status: 200, headers: { "content-type": "application/json" } }, JSON.stringify({ choices: [{ message: { content: "重试成功" } }] }));
+	};
+	const cfg = relay({ RelayURL: "https://example.com/v1", Timeout: "30" });
+	assert.deepEqual(await callModel(cfg, [text("ping")]), { text: "重试成功", toolCalls: [] });
+	assert.equal(seen.length, 2);
+	assert.ok(!("Connection" in (seen[1].headers ?? {})), "不注入违反 HTTP/2 的 Connection 头");
+
+	// 剩余时间不足 10 秒时不重试
+	seen.length = 0;
+	await assert.rejects(callModel(cfg, [text("ping")], { timeout: 5 }), /连不上模型服务：Read stream EOF/);
+	assert.equal(seen.length, 1);
+
+	// HTTP request timeout 属于超时而非瞬断，不重试
+	seen.length = 0;
+	globalThis.$httpClient.post = (opts, cb) => {
+		seen.push(opts);
+		cb("HTTP request timeout");
+	};
+	await assert.rejects(callModel(cfg, [text("ping")], { timeout: 30 }), /连不上模型服务：HTTP request timeout/);
+	assert.equal(seen.length, 1);
+});

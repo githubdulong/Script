@@ -19,7 +19,9 @@ export function accountId(headers) {
 	try {
 		const entry = Object.entries(headers ?? {}).find(([name]) => name.toLowerCase() === "authorization");
 		const payload = String(entry?.[1] ?? "").split(" ").pop().split(".")[1];
-		const sub = JSON.parse(String.fromCharCode(...base64ToBytes(payload))).sub;
+		let raw = "";
+		for (const byte of base64ToBytes(payload)) raw += String.fromCharCode(byte);
+		const sub = JSON.parse(raw).sub;
 		return sub ? String(sub) : FALLBACK_ID;
 	} catch {
 		return FALLBACK_ID;

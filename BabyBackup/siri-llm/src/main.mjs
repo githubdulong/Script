@@ -9,8 +9,8 @@ import { complete, log, setLogLevel } from "./log.mjs";
 import { notify } from "./notify.mjs";
 import { APP, FIX_HINT, PARAMS } from "./platform.mjs";
 import { loadArgs } from "./settings.mjs";
-import { SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, describeShape, detectRequest, parseSiriRequest, stripImages, userText } from "./siri.mjs";
-import { recordPass, recordRequest } from "./state.mjs";
+import { SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, createSessionId, deriveSummary, describeShape, detectRequest, extractSessionId, parseSiriRequest, stripImages, userText } from "./siri.mjs";
+import { loadSession, recordPass, recordRequest, saveSession } from "./state.mjs";
 import { noVisionText, visionSummary } from "./vision.mjs";
 
 const SSE_HEADERS = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" };
@@ -169,11 +169,11 @@ async function converse(cfg, messages, started) {
  * @param {{mode:"chat"|"compose",feature:string,contentKey:string,outcome:object,messages:object[],continueUrl:string}} options mode 是请求种类；contentKey 是请求要求的放正文的键；outcome 是本次结果；messages 用来取标题
  * @returns {string} 完整的 SSE 文本
  */
-function buildBody({ mode, feature, contentKey, outcome, messages, continueUrl }) {
-	if (mode === "compose") return buildComposeBody({ text: outcome.text, refinements: outcome.refinements ?? BLANK_REFINEMENTS, contentKey, continueUrl });
-	if (feature === "vision") return buildSiriBody({ text: outcome.text, continueUrl, summary: visionSummary(outcome.text), model: SIRI_VISION_MODEL_ID });
+function buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, sessionId, resumed }) {
+	if (mode === "compose") return buildComposeBody({ text: outcome.text, refinements: outcome.refinements ?? BLANK_REFINEMENTS, contentKey, continueUrl, sessionId, resumed });
+	if (feature === "vision") return buildSiriBody({ text: outcome.text, continueUrl, summary: visionSummary(outcome.text), model: SIRI_VISION_MODEL_ID, sessionId, resumed });
 	const summary = deriveSummary(messages);
-	return outcome.ok && outcome.kind === "image" ? buildSiriImageBody({ ...outcome.image, caption: outcome.text, summary, continueUrl }) : buildSiriBody({ text: outcome.text, continueUrl, summary });
+	return outcome.ok && outcome.kind === "image" ? buildSiriImageBody({ ...outcome.image, caption: outcome.text, summary, continueUrl, sessionId, resumed }) : buildSiriBody({ text: outcome.text, continueUrl, summary, sessionId, resumed });
 }
 
 /**
@@ -204,15 +204,22 @@ export async function run() {
 			recordPass(feature);
 			return finish({});
 		}
+		const existingSessionId = extractSessionId(globalThis.$request?.url);
+		const sessionId = existingSessionId || createSessionId();
+		const resumed = Boolean(existingSessionId);
+		// 客户端续聊时如果只在 input 里发本轮新消息，自动把同 sessionId 的缓存历史拼在前面
+		const history = resumed && !messages.some(m => m.role === "assistant") ? loadSession(existingSessionId) : [];
+		const conversation = history.length ? [...history, ...messages] : messages;
 		const cfg = resolveConfig(args);
 		const started = Date.now();
-		const outcome = cfg.ok ? await (mode === "compose" ? compose : feature === "vision" ? see : converse)(cfg, messages, started) : { ok: false, kind: "text", text: lines("还没配置好", `原因：${cfg.error}`, `处理：${FIX_HINT}`), error: cfg.error };
+		const outcome = cfg.ok ? await (mode === "compose" ? compose : feature === "vision" ? see : converse)(cfg, conversation, started) : { ok: false, kind: "text", text: lines("还没配置好", `原因：${cfg.error}`, `处理：${FIX_HINT}`), error: cfg.error };
 		const ms = Date.now() - started;
 		recordRequest({ ok: outcome.ok, kind: outcome.kind, feature, provider: cfg.provider, label: cfg.label, model: cfg.model, ms, chars: outcome.text.length, error: outcome.error });
+		if (outcome.ok && outcome.text) saveSession(sessionId, [...conversation, { role: "assistant", parts: [{ type: "text", text: outcome.text }] }]);
 		log.info(`${outcome.kind === "image" ? "绘图" : ACTION[feature]} ${cfg.label ?? "-"} ${cfg.model ?? "-"} ${outcome.ok ? "成功" : `失败：${outcome.error}`} · ${ms} 毫秒 · ${outcome.text.length} 字`);
 
 		const continueUrl = cfg.site || FALLBACK_SITE;
-		const body = buildBody({ mode, feature, contentKey, outcome, messages, continueUrl });
+		const body = buildBody({ mode, feature, contentKey, outcome, messages: conversation, continueUrl, sessionId, resumed });
 		finish({ response: { status: 200, headers: SSE_HEADERS, body } });
 	} catch (error) {
 		log.error(reasonOf(error));
