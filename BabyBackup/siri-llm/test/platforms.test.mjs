@@ -92,7 +92,7 @@ test("Loon [Argument]：每个参数一行、顺序和参数表一致；输入�
 	}
 	assert.deepEqual(
 		declared.filter(item => item.select).map(item => item.name),
-		["Provider", "RelayFormat", "EnableChat", "EnableCompose", "EnableVision", "EnableAccount", "LogLevel"],
+		["Provider", "ClaudeAuth", "OpenAIAuth", "RelayFormat", "EnableChat", "EnableCompose", "EnableVision", "EnableAccount", "LogLevel"],
 	);
 	assert.ok(!/(?:^|\n)\w+ = (?:switch|number)/.test(files.Loon), "开关用 1 / 0 的下拉，值保持文字，和 Surge 一致");
 });

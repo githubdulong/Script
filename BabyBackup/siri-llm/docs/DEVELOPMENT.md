@@ -48,10 +48,11 @@ src/vision.mjs       视觉智能（相机识图）：内置提示词、不能�
 src/features.mjs     接管项：按 User-Agent 认出是哪个功能发的请求、各自的开关和说明
 src/headers.mjs      读请求头（名字不分大小写）
 src/config.mjs       参数解析与校验
-src/providers.mjs    服务商表（想再兼容一家，在这里加一行；`textOnly` 标出不能识图的型号，`body` 是对话请求里固定带的参数）
+src/providers.mjs    服务商表（想再兼容一家，在这里加一行；`textOnly` 标出不能识图的型号，`body` 是对话请求里固定带的参数；`oauth` 标出支持订阅登录的服务商）
+src/oauth.mjs        订阅登录：ChatGPT / Claude 的 OAuth 预设、PKCE、授权地址、换令牌、refresh token 续期、导入命令行工具的登录文件；令牌存在 SiriLLMOAuth
 src/custom.mjs       自定义服务商：设置项的名字、接口格式和模板、请求头 / 请求体参数的校验、整理成配置
 src/urls.mjs         服务商地址的整理（自动补 /v1、Azure 的资源地址和 api-version、认 Google 的地址）
-src/llm.mjs          构造请求、解析 OpenAI / Claude 两种格式的返回（含工具调用）、请求被对方断开时重发一次（fetchWithRetry）
+src/llm.mjs          构造请求（含 ChatGPT 订阅的 Codex Responses 格式）、解析 OpenAI / Claude 两种格式的返回（含工具调用和 SSE 流式事件）、请求被对方断开时重发一次（fetchWithRetry）、订阅登录的 401 刷新重试
 src/image.mjs        画图工具、画图接口（Google 地址走 Gemini 原生 :generateContent，其余是 /images/generations）、把图片存到本地；生成加下载共用一份时间额度
 src/balance.mjs      余额查询（带缓存）
 src/siri.mjs         Siri（千问协议）的请求解析与响应事件生成（文字、画图）
@@ -69,6 +70,8 @@ src/deps.mjs         统一从 util 取用工具；补上 Loon / Stash 删存储
 dev/panel-server.mjs 在电脑上预览设置面板（npm run dev）
 test/fake-dom.mjs、test/panel-harness.mjs  在 Node 里运行设置面板网页端程序的假浏览器和测试台
 test/glass-env.mjs   玻璃折射脚本的假浏览器（假 WebGL、画布、帧回调、DOM 变动通知）和假的 siriGlass
+test/oauth.test.mjs  订阅登录：PKCE、授权地址、换令牌、刷新、导入、配置解析、Codex / Claude 订阅请求与 SSE 解析
+test/oauth-flow.test.mjs  订阅登录的面板接口、设置面板流程和 Siri 请求端到端（本地假上游）
 test/platform-env.mjs  Loon / Quantumult X / Stash 的假运行环境（Surge 的是 surge-env.mjs）
 test/platforms.test.mjs  四个配置文件的写法和互相一致；platform-runtime.test.mjs 在三个假环境里跑打包后的脚本
 test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明和代入；yaml-subset.mjs 是配套的严格 YAML 解析器
@@ -84,6 +87,7 @@ test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明
 - 本地图片：Surge 单个存储值最大 4MB，所以按每块 3,000,000 个 base64 字符拆开存（`SiriLLMImage_<id>`、`SiriLLMImage_<id>_<序号>`，第一块带 `parts`）。单张最多 4 块（9 MB），所有图合计最多 6 块；只有一块的图和旧格式相同。
 - 追问：Siri 接着问时发往 `/v1/sessions/<会话号>/responses`（抓包确认），请求里只有新的一句话和 `previous_choice_id`；这个地址不拦的话，请求会原样发给千问，千问返回 `session not exist or expired`，Siri 显示「无法从千问获得回答」。前文存在 `SiriLLMSessions`（`src/session.mjs`），整块读写，所以有条数、字数、段数和时间的上限；图片只留一句说明。追问的响应沿用地址里的会话号，开头不发 `session.created`：这一点是照首次回答推的，没抓到千问对追问的真实响应，只有 @Rabbit-Spec 在 iOS 和 Mac 上测试过这种写法。要对照，在设置里关掉「Siri 对话」接管，让千问真的答一次首问和一次追问，抓下来看。
 - 断流重发：连接被复用时，如果对方已经把它关掉，会报 `EOF`、`Connection reset by peer` 之类的错，原样重发一次通常就通（`src/llm.mjs` 的 `fetchWithRetry`，对话、画图、下载都走它）。只认这类错误：超时、DNS、证书不重发；剩下的时间不到 10 秒也不重发。不加 `Connection: close`，HTTP/2 不允许这个头。
+- 订阅登录：`OpenAIAuth` / `ClaudeAuth` 选 `oauth` 时，配置里是 `auth: "oauth"`，不需要 API 密钥；OpenAI 走 `codex` 格式（`chatgpt.com/backend-api/codex/responses`，Responses 的流式请求，SSE 里的 `response.output_text.delta` / `response.output_item.done` / `response.completed` 由 `parseSseReply` 解析），Claude 走 `anthropic` 格式并带 `anthropic-beta: oauth-2025-04-20`。令牌存在 `SiriLLMOAuth`（和设置分开，恢复为模块参数不会清掉），未完成的登录流程存在 `SiriLLMOAuthPending`（15 分钟过期）；`callModel` 在请求前取 access token（快过期先刷新），收到 401 时刷新一次再重试。OAuth 地址、客户端编号、回调地址和各家的接口地址在 `src/oauth.mjs` 的 `OAUTH` 里，服务商改流程时改那里。面板的 `oauth-start` / `oauth-exchange` / `oauth-import` / `oauth-logout` 接口和「模型」页的订阅登录区域对应；令牌不会发回面板，状态里只有登录标记、账号尾号和到期时间。订阅登录只用于对话，画图仍用对应服务商的 API 密钥。
 
 ## 自己托管脚本
 

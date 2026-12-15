@@ -145,3 +145,15 @@ test("视觉智能提示词：和系统提示词一样（保留引号、换行�
 	assert.match(check("VisionPrompt", "x".repeat(8001)).error, /视觉智能提示词太长了，最多 8000/);
 	assert.ok(!check("VisionPrompt", "x".repeat(8001)).error.includes("系统提示词"));
 });
+
+test("订阅登录的登录方式与订阅模型名：apikey / oauth 及别名规范成固定值，乱填拒绝", () => {
+	for (const name of ["OpenAIAuth", "ClaudeAuth"]) {
+		for (const raw of ["", "apikey", "API", " key "]) assert.deepEqual(check(name, raw), { value: "apikey" }, `${name} ${raw}`);
+		for (const raw of ["oauth", " OAuth ", "subscription", "sub"]) assert.deepEqual(check(name, raw), { value: "oauth" }, `${name} ${raw}`);
+		assert.match(check(name, "magic").error, /只能选 apikey（API 密钥）或 oauth（订阅登录）/);
+	}
+	assert.deepEqual(check("OpenAIOAuthModel", " gpt-6-codex "), { value: "gpt-6-codex" });
+	assert.deepEqual(check("ClaudeOAuthModel", "claude-sonnet-5-5"), { value: "claude-sonnet-5-5" });
+	assert.deepEqual(check("ClaudeOAuthModel", ""), { value: "" });
+	assert.match(check("OpenAIOAuthModel", "a b").error, /GPT 的订阅模型名称里不能有空格/);
+});

@@ -1,4 +1,5 @@
 import { customProviderId, parseProviderId } from "./custom.mjs";
+import { OAUTH } from "./oauth.mjs";
 
 /**
  * 内置服务商表。想再兼容一家，在这里加一行即可（OpenAI 兼容的也可以直接用 relay）。
@@ -32,7 +33,7 @@ export const PROVIDERS = {
 		maxTokensField: "max_completion_tokens",
 		image: { model: "grok-imagine-image-2.0" },
 	},
-	claude: { label: "Claude", arg: "Claude", format: "anthropic", baseURL: "https://api.anthropic.com/v1", model: "claude-sonnet-5-5", vision: true, site: "https://claude.ai" },
+	claude: { label: "Claude", arg: "Claude", format: "anthropic", baseURL: "https://api.anthropic.com/v1", model: "claude-sonnet-5-5", vision: true, site: "https://claude.ai", oauth: true, oauthModel: OAUTH.claude.model },
 	openai: {
 		label: "GPT",
 		arg: "OpenAI",
@@ -40,6 +41,8 @@ export const PROVIDERS = {
 		baseURL: "https://api.openai.com/v1",
 		model: "gpt-6-luna",
 		vision: true,
+		oauth: true,
+		oauthModel: OAUTH.openai.model,
 		// Chat Completions 里 GPT-6 系列只有 reasoning_effort 为 none 才能带工具（画图要用）；gpt-6.2-sol 等拒收 none，所以只给 luna 带
 		body: model => (/^gpt-6-luna$/i.test(model) ? { reasoning_effort: "none" } : {}),
 		site: "https://chatgpt.com",

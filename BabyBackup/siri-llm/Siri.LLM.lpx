@@ -1,21 +1,25 @@
 #!name=Siri 大模型
-#!desc=把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
+#!desc=把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商；GPT、Claude 也可以用网页账号的订阅登录（在设置面板里登录）。密钥、模型名和登录方式可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
 #!author=ios151[https://t.me/ios151]
 #!tag=AI
 #!system=ios
 #!loon_version=3.5.1(978)
 #!homepage=https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
 #!icon=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/docs/icon.png
-#!date=2026-12-15 22:21:54
+#!date=2026-12-16 00:48:20
 
 [Argument]
 Provider = select,"grok","claude","openai","gemini","deepseek","relay",tag=[对话] 现在用哪一家,desc=grok: Grok（xAI）；claude: Claude（Anthropic）；openai: GPT（OpenAI）；gemini: Gemini（Google）；deepseek: DeepSeek；relay: 普通中转（OpenAI 兼容）；想换一家，只改这一项。
 GrokKey = input,"",tag=[Grok] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
 GrokModel = input,"grok-4.7",tag=[Grok] 模型名称,desc=改成你的账号能用的模型。
-ClaudeKey = input,"",tag=[Claude] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+ClaudeAuth = select,"apikey","oauth",tag=[Claude] 登录方式,desc=apikey: 开发者平台的 API 密钥（默认）；oauth: 网页账号的订阅登录（在设置面板里登录）；订阅登录只用于对话，画图仍要 API 密钥。
+ClaudeKey = input,"",tag=[Claude] 密钥,desc=在官方开发者平台创建；订阅登录不需要它。
 ClaudeModel = input,"claude-sonnet-5-5",tag=[Claude] 模型名称,desc=改成你的账号能用的模型。
-OpenAIKey = input,"",tag=[GPT] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+ClaudeOAuthModel = input,"claude-sonnet-5-5",tag=[Claude] 订阅模型名称,desc=订阅登录时用这个模型。默认值只是参考，请改成订阅可用的模型。
+OpenAIAuth = select,"apikey","oauth",tag=[GPT] 登录方式,desc=apikey: 开发者平台的 API 密钥（默认）；oauth: 网页账号的订阅登录（在设置面板里登录）；订阅登录只用于对话，画图仍要 API 密钥。
+OpenAIKey = input,"",tag=[GPT] 密钥,desc=在官方开发者平台创建；订阅登录不需要它。
 OpenAIModel = input,"gpt-6-luna",tag=[GPT] 模型名称,desc=改成你的账号能用的模型。
+OpenAIOAuthModel = input,"gpt-6-codex",tag=[GPT] 订阅模型名称,desc=订阅登录时用这个模型。默认值只是参考，请改成订阅可用的模型。
 GeminiKey = input,"",tag=[Gemini] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
 GeminiModel = input,"gemini-3.5-flash-lite",tag=[Gemini] 模型名称,desc=改成你的账号能用的模型。
 DeepSeekKey = input,"",tag=[DeepSeek] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
@@ -40,10 +44,10 @@ EnableAccount = select,"1","0",tag=[接管] 设置页里的账号名,desc=1: 显
 LogLevel = select,"WARN","OFF","ERROR","INFO","DEBUG","ALL",tag=[调试] 日志等级,desc=OFF: 关闭；ERROR: 只记录错误；WARN: 警告及以上（默认）；INFO: 信息及以上；DEBUG: 调试；ALL: 全部
 
 [Script]
-http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.request.js, requires-body=true, timeout=120, tag=Siri 对话, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
-http-request ^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.account.js, timeout=30, tag=账号名, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.request.js, requires-body=true, timeout=120, tag=Siri 对话, argument={Provider,GrokKey,GrokModel,ClaudeAuth,ClaudeKey,ClaudeModel,ClaudeOAuthModel,OpenAIAuth,OpenAIKey,OpenAIModel,OpenAIOAuthModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+http-request ^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.account.js, timeout=30, tag=账号名, argument={Provider,GrokKey,GrokModel,ClaudeAuth,ClaudeKey,ClaudeModel,ClaudeOAuthModel,OpenAIAuth,OpenAIKey,OpenAIModel,OpenAIOAuthModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
 http-request ^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.image.js, binary-body-mode=true, timeout=30, tag=本地图片, argument={LogLevel}
-http-request ^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.web.js, requires-body=true, timeout=70, tag=设置面板, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+http-request ^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.web.js, requires-body=true, timeout=70, tag=设置面板, argument={Provider,GrokKey,GrokModel,ClaudeAuth,ClaudeKey,ClaudeModel,ClaudeOAuthModel,OpenAIAuth,OpenAIKey,OpenAIModel,OpenAIOAuthModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
 
 [MitM]
 hostname = prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com

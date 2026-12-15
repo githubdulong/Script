@@ -18,7 +18,7 @@ const HOOKS = [
 ];
 
 const WHAT = "把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。";
-const MODELS = "支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。";
+const MODELS = "支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商；GPT、Claude 也可以用网页账号的订阅登录（在设置面板里登录）。";
 
 /** 脚本的地址：给了前缀就是网址，没给就是文件名（和模块放在同一个目录里用） */
 const scriptUrl = scriptBase => name => {
@@ -47,7 +47,7 @@ export function renderModule({ version, date, scriptBase = "" }) {
 	});
 	return [
 		`#!name = ${NAME}`,
-		`#!desc = ${WHAT}\\n${MODELS}\\n密钥和模型名可以在模块参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。\\n状态看 Surge 的面板。`,
+		`#!desc = ${WHAT}\\n${MODELS}\\n密钥、模型名和登录方式可以在模块参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。\\n状态看 Surge 的面板。`,
 		`#!author = ${AUTHOR}`,
 		"#!category = AI",
 		`#!date = ${date}`,
@@ -97,7 +97,7 @@ export function renderLoon({ date, scriptBase = "" }) {
 	});
 	return [
 		`#!name=${NAME}`,
-		`#!desc=${WHAT}${MODELS}密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。`,
+		`#!desc=${WHAT}${MODELS}密钥、模型名和登录方式可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。`,
 		`#!author=${AUTHOR}`,
 		"#!tag=AI",
 		"#!system=ios",
@@ -179,7 +179,7 @@ export function renderStash({ version, date, scriptBase = "" }) {
 	const providers = [...HOOKS.map(({ name }) => name), "panel"].flatMap(name => [`  SiriLLM.${name}:`, `    url: ${at(name)}`, "    interval: 86400"]);
 	return [
 		`name: ${yamlText(NAME)}`,
-		`desc: ${yamlText(`${WHAT}${MODELS}密钥和模型名可以在覆写参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。`)}`,
+		`desc: ${yamlText(`${WHAT}${MODELS}密钥、模型名和登录方式可以在覆写参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。`)}`,
 		`author: ${yamlText(AUTHOR)}`,
 		`homepage: ${yamlText(HOMEPAGE)}`,
 		...(icon ? [`icon: ${yamlText(icon)}`] : []),

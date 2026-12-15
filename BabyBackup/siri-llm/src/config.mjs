@@ -1,5 +1,6 @@
 import { DEFAULT_COMPOSE_PROMPT } from "./compose.mjs";
 import { customProviderId, parseProviderId, readCustom, resolveCustom } from "./custom.mjs";
+import { OAUTH } from "./oauth.mjs";
 import { DEFAULT_VISION_PROMPT } from "./vision.mjs";
 import { DEFAULT_PROVIDER, PROVIDERS, resolveProviderName } from "./providers.mjs";
 import { isGeminiURL, normalizeRelayURL } from "./urls.mjs";
@@ -114,7 +115,10 @@ function resolveImage(args) {
 	if (!model) return failed("画图的模型名称（ImageModel）没填。");
 	const gone = imagenGone(baseURL, model);
 	if (gone) return failed(gone);
-	if (!key && name !== "relay") return failed(`${preset.label} 的密钥（${preset.arg}Key）没填，画图要用它。`);
+	if (!key && name !== "relay") {
+		const oauth = String(text(`${preset.arg}Auth`)).trim().toLowerCase() === "oauth";
+		return failed(`${preset.label} 的密钥（${preset.arg}Key）没填，画图要用它。${oauth ? "订阅登录只用于对话，画图要填 API 密钥。" : ""}`);
+	}
 	return { ok: true, provider: name, label: preset.label, baseURL, key, model, extra: preset.image.body?.(model) ?? {} };
 }
 
@@ -163,9 +167,43 @@ export const resolveImageConfig = args => resolveImage(args);
  */
 function resolveBuiltin(name, text) {
 	const preset = PROVIDERS[name];
+	const failed = error => ({ ok: false, error, provider: name, label: preset.label, model: text(`${preset.arg}Model`) || preset.model });
+	let auth = "apikey";
+	if (preset.oauth) {
+		const raw = String(text(`${preset.arg}Auth`) ?? "")
+			.trim()
+			.toLowerCase();
+		if (!raw || ["apikey", "api", "key"].includes(raw)) auth = "apikey";
+		else if (["oauth", "subscription", "sub"].includes(raw)) auth = "oauth";
+		else return failed(`${preset.label} 的登录方式（${preset.arg}Auth）只能填 apikey 或 oauth。`);
+	}
+
+	// 订阅登录：用网页账号的授权令牌，不需要 API 密钥；接口和格式按各家的订阅入口（见 oauth.mjs）
+	if (auth === "oauth") {
+		const spec = OAUTH[name];
+		const model = String(text(`${preset.arg}OAuthModel`) ?? "").trim() || preset.oauthModel || spec.model;
+		if (!model) return { ok: false, error: `${preset.label} 的订阅模型名称（${preset.arg}OAuthModel）没填。`, provider: name, label: preset.label, model: "" };
+		return {
+			ok: true,
+			provider: name,
+			label: preset.label,
+			format: spec.apiFormat,
+			baseURL: spec.apiBaseURL,
+			key: "",
+			model,
+			vision: preset.vision,
+			site: preset.site,
+			maxTokensField: preset.maxTokensField,
+			thirdParty: false,
+			auth: "oauth",
+			oauthProvider: name,
+			userAgent: spec.userAgent,
+			body: {},
+		};
+	}
+
 	const model = text(`${preset.arg}Model`) || preset.model;
 	const key = text(`${preset.arg}Key`).replace(/^Bearer\s+/i, "");
-	const failed = error => ({ ok: false, error, provider: name, label: preset.label, model });
 	const body = preset.body?.(model) ?? {};
 
 	let baseURL = preset.baseURL;
@@ -192,6 +230,7 @@ function resolveBuiltin(name, text) {
 		site: name === "relay" ? (/^https?:\/\/[^/]+/i.exec(baseURL)?.[0] ?? "") : preset.site,
 		maxTokensField: preset.maxTokensField,
 		thirdParty: preset.thirdParty === true,
+		auth: "apikey",
 		...(Object.keys(body).length > 0 && { body }),
 	};
 }

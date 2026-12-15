@@ -10,6 +10,7 @@ import { describeFeatures } from "./features.mjs";
 import { generateImage, inspectImage } from "./image.mjs";
 import { failureText } from "./llm.mjs";
 import { isChatModel, listModels } from "./models.mjs";
+import { OAUTH, OAUTH_PROVIDER_IDS, OAuthError, clearOAuth, completeOAuth, importCredentials, isOAuthProvider, oauthStatus, startOAuth } from "./oauth.mjs";
 import { describeEntry, describeTest } from "./panel.mjs";
 import { DEFAULT_PROVIDER, PROVIDERS, resolveProviderName } from "./providers.mjs";
 import { clearSettings, loadArgs, readSettings, saveSettings } from "./settings.mjs";
@@ -57,7 +58,16 @@ const SECRET_NAMES = new Set(Object.values(PROVIDERS).map(({ arg }) => `${arg}Ke
  * @returns {{id:string,label:string,arg:string,model:string,relay:boolean,balance:boolean,image:{model:string}|null}[]} 服务商
  */
 const describeProviders = () =>
-	Object.entries(PROVIDERS).map(([id, { label, arg, model, image }]) => ({ id, label, arg, model, relay: id === "relay", balance: supportsBalance({ provider: id }), image: image ? { model: image.model } : null }));
+	Object.entries(PROVIDERS).map(([id, { label, arg, model, image }]) => ({
+		id,
+		label,
+		arg,
+		model,
+		relay: id === "relay",
+		balance: supportsBalance({ provider: id }),
+		image: image ? { model: image.model } : null,
+		...(PROVIDERS[id].oauth ? { oauth: true, oauthModel: PROVIDERS[id].oauthModel } : {}),
+	}));
 
 /**
  * 把配置的结果整理成给前端看的一小段（不含密钥）。
@@ -66,9 +76,18 @@ const describeProviders = () =>
  * @returns {{ok:boolean,error?:string,label?:string,model?:string,image:null|{ok:boolean,label?:string,model?:string,error?:string}}} 概况
  */
 function summarize(cfg, image) {
+	let ok = cfg.ok;
+	let error = cfg.ok ? "" : plain(cfg.error);
+	if (ok && cfg.auth === "oauth") {
+		const status = oauthStatus(cfg.oauthProvider);
+		if (!status.loggedIn) {
+			ok = false;
+			error = `还没有登录 ${OAUTH[cfg.oauthProvider]?.label ?? cfg.label} 订阅账号，请在「模型」页登录。`;
+		}
+	}
 	return {
-		ok: cfg.ok,
-		...(cfg.ok ? {} : { error: plain(cfg.error) }),
+		ok,
+		...(ok ? {} : { error }),
 		label: cfg.label,
 		model: cfg.model,
 		image: image === null ? null : image.ok ? { ok: true, label: image.label, model: image.model } : { ok: false, error: plain(image.error) },
@@ -102,6 +121,14 @@ export function buildView() {
 	values.RelayFormat = format === "claude" ? "anthropic" : format || "openai";
 	// 开关统一成 1 / 0（没填、填空都是打开）
 	for (const item of features) values[item.arg] = item.enabled ? "1" : "0";
+	// 订阅登录的登录方式统一成 apikey / oauth
+	for (const id of OAUTH_PROVIDER_IDS) {
+		const name = `${OAUTH[id].arg}Auth`;
+		const raw = String(values[name] ?? "")
+			.trim()
+			.toLowerCase();
+		values[name] = ["oauth", "subscription", "sub"].includes(raw) ? "oauth" : "apikey";
+	}
 	// 自定义服务商：编号清单和每一份的设置；密钥和上面一样，只给「有没有填」和遮住的样子
 	const customIds = parseIds(args.CustomIds);
 	values.CustomIds = customIds.join(",");
@@ -116,6 +143,8 @@ export function buildView() {
 	}
 
 	const balance = cfg.ok ? cachedBalance(cfg) : undefined;
+	const oauth = Object.fromEntries(OAUTH_PROVIDER_IDS.map(id => [id, oauthStatus(id)]));
+	const configSummary = summarize(cfg, resolveImageConfig(args));
 	const test = state.test?.provider === cfg.provider && state.test?.model === cfg.model ? state.test : null;
 	const records = Array.isArray(state.history) ? state.history : [];
 	const finished = records.filter(entry => entry.ok === true && typeof entry.ms === "number");
@@ -142,15 +171,16 @@ export function buildView() {
 		customFields: CUSTOM_FIELDS,
 		templates: TEMPLATES,
 		features,
+		oauth,
 		stats,
 		history: records.map(describeEntry),
-		config: summarize(cfg, resolveImageConfig(args)),
+		config: configSummary,
 		status: {
 			test: test ? describeTest(test) : "",
 			testOk: test ? test.ok : null,
 			balance: balance ?? null,
 			balanceSupported: cfg.ok && supportsBalance(cfg),
-			accountName: describeAccount(cfg, balance),
+			accountName: describeAccount(configSummary.ok ? cfg : { ...cfg, ok: false }, balance),
 		},
 	};
 }
@@ -274,6 +304,18 @@ async function balance() {
 	return { ok: true, balance: text ?? null, accountName: describeAccount(cfg, text) };
 }
 
+/** 订阅登录接口只接受支持订阅登录的服务商编号 */
+function requireOAuthProvider(provider) {
+	const id = String(provider ?? "")
+		.trim()
+		.toLowerCase();
+	if (!isOAuthProvider(id)) throw new ApiError("这个服务商不支持订阅登录。");
+	return id;
+}
+
+/** 订阅登录操作的结果：带上最新的登录状态和整份面板信息，前端直接换掉 view */
+const oauthResult = provider => ({ ok: true, oauth: oauthStatus(provider), view: buildView() });
+
 const ACTIONS = {
 	state: () => buildView(),
 	save,
@@ -281,6 +323,26 @@ const ACTIONS = {
 	models,
 	draw,
 	balance,
+	/** 开始订阅登录：生成 PKCE 和 state，返回要打开的授权地址 */
+	"oauth-start": ({ provider }) => ({ ok: true, ...startOAuth(requireOAuthProvider(provider)) }),
+	/** 用粘贴回来的回调地址换令牌并保存 */
+	"oauth-exchange": async ({ provider, callback }) => {
+		const id = requireOAuthProvider(provider);
+		await completeOAuth(id, callback);
+		return oauthResult(id);
+	},
+	/** 导入命令行工具（Codex、Claude Code）的登录文件 */
+	"oauth-import": ({ provider, text }) => {
+		const id = requireOAuthProvider(provider);
+		importCredentials(id, text);
+		return oauthResult(id);
+	},
+	/** 退出订阅登录，清掉保存的令牌 */
+	"oauth-logout": ({ provider }) => {
+		const id = requireOAuthProvider(provider);
+		clearOAuth(id);
+		return oauthResult(id);
+	},
 	/** 清掉面板里保存的设置，改回用模块参数（自定义服务商没有模块参数可退，保留） */
 	reset: () => {
 		clearSettings({ keepCustom: true });
@@ -315,5 +377,10 @@ export async function handleApi(action, rawBody) {
 		}
 		if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError("提交的内容格式不对。");
 	}
-	return handler(body);
+	try {
+		return await handler(body);
+	} catch (error) {
+		if (error instanceof OAuthError) throw new ApiError(error.message);
+		throw error;
+	}
 }

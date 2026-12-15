@@ -2,16 +2,27 @@ import { DEFAULT_ACCOUNT_TEXT } from "./config.mjs";
 import { DEFAULT_PROVIDER, PROVIDERS } from "./providers.mjs";
 
 /**
- * 官方服务商的「密钥 + 模型名」两个参数。
+ * 官方服务商的参数：密钥、模型名；支持订阅登录的再加登录方式和订阅模型名。
  * @param {string} id PROVIDERS 里的名称
- * @returns {{name:string,value:string,desc:string[]}[]} 两个参数的定义
+ * @returns {{name:string,value:string,desc:string[],options?:string[]}[]} 参数的定义
  */
 const official = id => {
-	const { arg, label, model } = PROVIDERS[id];
-	return [
-		{ name: `${arg}Key`, value: "", desc: [`[${label}] 密钥`, "在官方开发者平台创建，网页版的订阅登录不能用。"] },
+	const { arg, label, model, oauth, oauthModel } = PROVIDERS[id];
+	const list = [];
+	if (oauth) {
+		list.push({
+			name: `${arg}Auth`,
+			value: "apikey",
+			options: ["apikey", "oauth"],
+			desc: [`[${label}] 登录方式`, "    ├ apikey: 开发者平台的 API 密钥（默认）", "    └ oauth: 网页账号的订阅登录（在设置面板里登录）", "订阅登录只用于对话，画图仍要 API 密钥。"],
+		});
+	}
+	list.push(
+		{ name: `${arg}Key`, value: "", desc: [`[${label}] 密钥`, oauth ? "在官方开发者平台创建；订阅登录不需要它。" : "在官方开发者平台创建，网页版的订阅登录不能用。"] },
 		{ name: `${arg}Model`, value: model, desc: [`[${label}] 模型名称`, "改成你的账号能用的模型。"] },
-	];
+	);
+	if (oauth) list.push({ name: `${arg}OAuthModel`, value: oauthModel, desc: [`[${label}] 订阅模型名称`, "订阅登录时用这个模型。", "默认值只是参考，请改成订阅可用的模型。"] });
+	return list;
 };
 
 /** 开关类参数的取值：1 开 0 关（Stash 的覆写参数里做成开关） */

@@ -15,7 +15,7 @@ const doc = parseYaml(text);
 const declared = doc.arguments;
 const names = ARGUMENTS.map(({ name }) => name);
 const SWITCHES = ["EnableChat", "EnableCompose", "EnableVision", "EnableAccount"];
-const SELECTS = ["Provider", "RelayFormat", "LogLevel"];
+const SELECTS = ["Provider", "ClaudeAuth", "OpenAIAuth", "RelayFormat", "LogLevel"];
 const ALLOWED = {
 	input: ["type", "title", "description", "default", "required", "value-type", "min-length", "max-length", "minimum", "maximum"],
 	select: ["type", "title", "description", "default", "required", "options"],

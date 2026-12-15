@@ -35,7 +35,7 @@ export function client(boot) {
 	let saving = false;
 	let toastTimer = 0;
 	/** 只属于界面的临时状态 */
-	const ui = { page: "overview", open: {}, promptMode: {}, testText: "", testResult: null, testBusy: false, drawText: "", drawResult: null, drawBusy: false, balanceBusy: false, sheet: null };
+	const ui = { page: "overview", open: {}, promptMode: {}, testText: "", testResult: null, testBusy: false, drawText: "", drawResult: null, drawBusy: false, balanceBusy: false, sheet: null, oauth: null, oauthImport: false, oauthImportText: "" };
 
 	/** 要当成元素属性（而不是网页标签属性）来设置的几项，它们的当前值和用户的操作有关 */
 	const LIVE = new Set(["value", "disabled", "selected"]);
@@ -144,6 +144,11 @@ export function client(boot) {
 	const imageProvider = () => providers(val).find(item => item.id === val("ImageProvider")) || null;
 	const keyName = item => item.arg + "Key";
 	const modelName = item => item.arg + "Model";
+	/** 订阅登录相关的设置项：登录方式（apikey / oauth）和订阅模型名 */
+	const authSetting = item => item.arg + "Auth";
+	const oauthModelSetting = item => item.arg + "OAuthModel";
+	const authMode = item => (item.oauth ? val(authSetting(item)) || "apikey" : "apikey");
+	const oauthState = item => (view.oauth && view.oauth[item.id]) || { loggedIn: false };
 	/** 密钥可以不填：自己搭的中转、自定义服务商 */
 	const keyOptional = item => item.relay || item.custom;
 	const seconds = ms => (ms / 1000).toFixed(1) + " 秒";
@@ -326,9 +331,17 @@ export function client(boot) {
 	const heroCard = () => {
 		const { config, status } = view;
 		const item = savedProvider();
-		const key = view.secrets[keyName(item)];
-		const blank = item.relay ? "未填写（中转可以不填）" : item.custom ? "未填写（可以不填）" : "未填写";
-		const rows = item.missing ? [] : [staticRow("密钥", key ? "已填写" + (key.hint ? " " + key.hint : "") : blank, key || keyOptional(item) ? "" : "bad")];
+		const rows = [];
+		if (!item.missing) {
+			if (item.oauth && (saved(authSetting(item)) || "apikey") === "oauth") {
+				const login = oauthState(item);
+				rows.push(staticRow("登录状态", login.loggedIn ? "已登录" + (login.accountHint ? " " + login.accountHint : "") : "未登录", login.loggedIn ? "good" : "bad"));
+			} else {
+				const key = view.secrets[keyName(item)];
+				const blank = item.relay ? "未填写（中转可以不填）" : item.custom ? "未填写（可以不填）" : "未填写";
+				rows.push(staticRow("密钥", key ? "已填写" + (key.hint ? " " + key.hint : "") : blank, key || keyOptional(item) ? "" : "bad"));
+			}
+		}
 		if (status.balanceSupported) rows.push(row(label("余额"), h("span", { class: "value" }, ui.balanceBusy ? "查询中……" : status.balance || "查不到"), linkButton("刷新", refreshBalance)));
 		rows.push(staticRow("设置页账号名", status.accountName));
 		rows.push(staticRow("绘图", config.image ? (config.image.ok ? config.image.label + SEP + config.image.model : config.image.error) : "未启用", config.image && !config.image.ok ? "bad" : ""));
@@ -497,6 +510,58 @@ export function client(boot) {
 		return group("对话模型", rows, info.note + (open ? "\n「长度字段」只在设置了回答长度上限时才会用到。" : ""), MODEL_HINT);
 	};
 
+	/** 订阅登录的一组行：登录状态、开始/重新登录、回调地址、完成登录、退出、导入令牌 */
+	const oauthLoginRows = item => {
+		const login = oauthState(item);
+		const flow = ui.oauth && ui.oauth.provider === item.id ? ui.oauth : null;
+		const rows = [];
+		let statusText = "未登录";
+		if (login.loggedIn) {
+			statusText = "已登录" + (login.accountHint ? " " + login.accountHint : "");
+			if (login.expired) statusText += login.canRefresh ? "（令牌已过期，使用时自动刷新）" : "（登录已过期，请重新登录）";
+		}
+		const good = login.loggedIn && !(login.expired && !login.canRefresh);
+		rows.push(staticRow("登录状态", statusText, good ? "good" : "bad"));
+		rows.push(actionRow(button({ text: login.loggedIn ? "重新登录" : "开始登录", primary: !login.loggedIn, small: true, onclick: () => beginOAuth(item) }), login.loggedIn ? button({ text: "退出登录", small: true, danger: true, onclick: () => logoutOAuth(item) }) : null));
+		if (flow) {
+			rows.push(h("p", { class: "hint" }, "1. 点「打开登录页」登录并授权。\n2. 授权后会跳到 localhost 地址（打不开是正常的），复制地址栏里的完整地址。\n3. 粘贴到下面，点「完成登录」。"));
+			rows.push(h("div", { class: "row actions" }, h("a", { class: "btn small", href: flow.url, target: "_blank", rel: "noopener" }, "打开登录页")));
+			rows.push(areaRow({ title: "回调地址", hint: "粘贴登录后跳转到的完整地址（http://localhost:...）。", value: flow.callback || "", placeholder: "http://localhost:1455/auth/callback?code=...&state=...", rows: 2, oninput: event => (flow.callback = event.target.value) }));
+			rows.push(actionRow(button({ text: "完成登录", primary: true, small: true, busy: flow.busy, onclick: () => finishOAuth(item) })));
+			if (flow.error) rows.push(h("p", { class: "sheet-note bad" }, flow.error));
+		}
+		const importing = Boolean(ui.oauthImport);
+		const toggleImport = () => {
+			ui.oauthImport = !importing;
+			renderOne("model");
+		};
+		rows.push(
+			h(
+				"div",
+				{
+					class: "row disclosure",
+					role: "button",
+					tabindex: "0",
+					"aria-expanded": importing ? "true" : "false",
+					onclick: toggleImport,
+					onkeydown: event => {
+						if (event.key !== "Enter" && event.key !== " ") return;
+						event.preventDefault();
+						toggleImport();
+					},
+				},
+				label("导入令牌"),
+				h("span", { class: "value" }, importing ? "收起" : "从命令行工具的登录文件导入"),
+				h("span", { class: "chev" }, icon("chevron", 18)),
+			),
+		);
+		if (importing) {
+			rows.push(areaRow({ title: "令牌内容", hint: "粘贴 Codex 的 auth.json、Claude 的凭据 JSON，或含 access_token / refresh_token 的 JSON。", value: ui.oauthImportText || "", placeholder: '{"access_token":"...","refresh_token":"..."}', rows: 4, oninput: event => (ui.oauthImportText = event.target.value) }));
+			rows.push(actionRow(button({ text: "导入令牌", small: true, onclick: () => importOAuth(item) })));
+		}
+		return rows;
+	};
+
 	const modelCard = () => {
 		const item = provider();
 		if (item.custom) return customCard(item);
@@ -521,9 +586,40 @@ export function client(boot) {
 				),
 			);
 		}
-		rows.push(textRow({ title: "模型", name: modelName(item), placeholder: item.model || "必填", after: linkButton("选择", () => pickModel("chat")) }));
-		rows.push(secretRow("密钥", item), clearKeyRow(item, "model"));
-		return group("对话模型", rows, item.relay ? "自己搭的中转不需要密钥时，密钥可以留空。\n地址写到 /v1 为止，只写域名会自动补上 /v1。" : "密钥在服务商的开发者平台创建。\n网页版订阅的登录用不了。", MODEL_HINT);
+		if (item.oauth) {
+			rows.push(
+				row(
+					h("span", { class: "value" }, "登录方式"),
+					segmented(
+						[
+							{ value: "apikey", label: "API 密钥" },
+							{ value: "oauth", label: "订阅登录" },
+						],
+						authMode(item),
+						pick => {
+							edit(authSetting(item), pick);
+							renderOne("model");
+						},
+					),
+				),
+			);
+		}
+		const useOAuth = item.oauth && authMode(item) === "oauth";
+		if (useOAuth) {
+			rows.push(textRow({ title: "模型", name: oauthModelSetting(item), placeholder: item.oauthModel || "必填" }));
+			rows.push(...oauthLoginRows(item));
+		} else {
+			rows.push(textRow({ title: "模型", name: modelName(item), placeholder: item.model || "必填", after: linkButton("选择", () => pickModel("chat")) }));
+			rows.push(secretRow("密钥", item), clearKeyRow(item, "model"));
+		}
+		const footer = item.relay
+			? "自己搭的中转不需要密钥时，密钥可以留空。\n地址写到 /v1 为止，只写域名会自动补上 /v1。"
+			: useOAuth
+				? "订阅登录只用于对话，画图仍要 API 密钥。\n登录或导入令牌后，点下面的「保存」。"
+				: item.oauth
+					? "API 密钥在服务商的开发者平台创建。\n也可以选「订阅登录」，用网页账号授权。"
+					: "密钥在服务商的开发者平台创建。\n网页版订阅的登录用不了。";
+		return group("对话模型", rows, footer, MODEL_HINT);
 	};
 
 	const testCard = () =>
@@ -899,7 +995,7 @@ export function client(boot) {
 
 	/** 把接口返回的运行信息放进 view，并重画受影响的卡片（不动设置项，不打断正在输入的内容） */
 	function applyRuntime(result) {
-		Object.assign(view, { status: result.status, config: result.config, stats: result.stats, history: result.history });
+		Object.assign(view, { status: result.status, config: result.config, stats: result.stats, history: result.history, ...(result.oauth && { oauth: result.oauth }) });
 		for (const id of ["hero", "stats", "takeover", "history"]) renderOne(id);
 		chrome.header.replaceChildren(...headerKids());
 	}
@@ -944,6 +1040,63 @@ export function client(boot) {
 		ui.drawResult = await api("draw", { values: draft, prompt: ui.drawText });
 		ui.drawBusy = false;
 		renderOne("image");
+	}
+
+	/** 开始订阅登录：向 Surge 要授权地址，存下这次流程，卡片里会出现「打开登录页」链接 */
+	async function beginOAuth(item) {
+		const result = await api("oauth-start", { provider: item.id });
+		if (!result.ok) return toast(result.error || "打不开登录页。", "bad");
+		ui.oauth = { provider: item.id, url: result.url, redirectURI: result.redirectURI, callback: "", error: "", busy: false };
+		renderOne("model");
+	}
+
+	/** 用粘贴回来的回调地址完成登录；成功后换上新返回的面板信息，草稿保留 */
+	async function finishOAuth(item) {
+		const flow = ui.oauth;
+		if (!flow || flow.provider !== item.id || flow.busy) return;
+		flow.busy = true;
+		flow.error = "";
+		renderOne("model");
+		const result = await api("oauth-exchange", { provider: item.id, callback: flow.callback || "" });
+		flow.busy = false;
+		if (!result.ok) {
+			flow.error = result.error || "登录没有完成。";
+			renderOne("model");
+			return;
+		}
+		ui.oauth = null;
+		if (view && result.view) {
+			view = result.view;
+			renderAll();
+		}
+		syncBar();
+		toast("已登录");
+	}
+
+	/** 导入命令行工具保存的登录文件 */
+	async function importOAuth(item) {
+		const result = await api("oauth-import", { provider: item.id, text: ui.oauthImportText || "" });
+		if (!result.ok) return toast(result.error || "导入失败。", "bad");
+		ui.oauthImportText = "";
+		ui.oauthImport = false;
+		if (view && result.view) {
+			view = result.view;
+			renderAll();
+		}
+		toast("已导入");
+	}
+
+	/** 退出订阅登录：先确认，再清掉保存的令牌 */
+	async function logoutOAuth(item) {
+		if (!(await ask("退出登录", "退出 " + item.label + " 的订阅登录？\n保存的令牌会被清除，重新登录后才能继续用。", { confirm: "退出", danger: true }))) return;
+		const result = await api("oauth-logout", { provider: item.id });
+		if (!result.ok) return toast(result.error || "退出失败。", "bad");
+		ui.oauth = null;
+		if (view && result.view) {
+			view = result.view;
+			renderAll();
+		}
+		toast("已退出登录");
 	}
 
 	async function clearStats() {

@@ -2,6 +2,7 @@ import { USER_AGENT } from "./constants.mjs";
 import { fetch } from "./deps.mjs";
 import { headerOf } from "./headers.mjs";
 import { describeNow } from "./now.mjs";
+import { CLAUDE_OAUTH_BETA, getAccessToken, randomUuid, refreshOAuth } from "./oauth.mjs";
 import { DEFAULT_AZURE_VERSION } from "./urls.mjs";
 
 export const ANTHROPIC_VERSION = "2023-06-01";
@@ -84,10 +85,29 @@ export const apiRoot = baseURL => baseURL.trim().replace(/\/+$/, "").replace(/\/
 /**
  * 各家的认证请求头。Claude 格式用 x-api-key；第三方中转（中转和自定义服务商）对 Claude 格式的认证方式不一，两种都带上；
  * Azure OpenAI 用 api-key；其余用 Authorization: Bearer。
- * @param {{format:string,provider:string,key:string,thirdParty?:boolean}} cfg 配置
+ * 订阅登录（cfg.auth === "oauth"）用 access token：Claude 只带 Bearer 和 OAuth beta 头（不带 x-api-key）；
+ * ChatGPT 带 Bearer、账号编号和 Codex 接口要求的几个头。
+ * @param {{format:string,provider:string,key:string,thirdParty?:boolean,auth?:string,oauthProvider?:string,accessToken?:string,accountId?:string}} cfg 配置
  * @returns {Record<string, string>} 请求头（没有密钥时只有版本头或为空）
  */
 export function authHeaders(cfg) {
+	if (cfg.auth === "oauth") {
+		if (cfg.oauthProvider === "claude") {
+			return {
+				"anthropic-version": ANTHROPIC_VERSION,
+				"anthropic-beta": CLAUDE_OAUTH_BETA,
+				...(cfg.accessToken && { Authorization: `Bearer ${cfg.accessToken}` }),
+			};
+		}
+		if (cfg.oauthProvider === "openai") {
+			return {
+				...(cfg.accessToken && { Authorization: `Bearer ${cfg.accessToken}` }),
+				...(cfg.accountId && { "chatgpt-account-id": cfg.accountId }),
+				"OpenAI-Beta": "responses=experimental",
+				originator: "codex_cli_rs",
+			};
+		}
+	}
 	if (cfg.format === "anthropic") {
 		const headers = { "anthropic-version": ANTHROPIC_VERSION };
 		if (cfg.key) {
@@ -169,6 +189,25 @@ const azureEndpoint = (cfg, path) => `${cfg.baseURL.replace(/\/+$/, "")}/openai/
 export function buildRequest(cfg, system, messages, { maxTokens = cfg.maxTokens, tools } = {}) {
 	const headers = requestHeaders(cfg, { "Content-Type": "application/json" });
 	const finish = (url, body) => ({ url, headers, body: JSON.stringify({ ...body, ...cfg.body }) });
+	if (cfg.format === "codex") {
+		// ChatGPT 订阅的 Codex 接口：Responses 格式，只支持流式；session_id 每次请求随机生成
+		headers.Accept = "text/event-stream";
+		headers.session_id = cfg.sessionId || randomUuid();
+		const body = {
+			model: cfg.model,
+			instructions: system,
+			input: messages.map(message => ({ type: "message", role: message.role === "assistant" ? "assistant" : "user", content: message.parts.map(part => responsesPart(message.role, part)) })),
+			store: false,
+			stream: true,
+			reasoning: { effort: "medium" },
+		};
+		if (tools?.length) {
+			body.tools = tools.map(tool => ({ type: "function", name: tool.name, description: tool.description, parameters: tool.parameters }));
+			body.tool_choice = "auto";
+			body.parallel_tool_calls = false;
+		}
+		return finish(endpoint(cfg.baseURL, "/responses"), body);
+	}
 	if (cfg.format === "anthropic") {
 		const body = {
 			model: cfg.model,
@@ -292,7 +331,7 @@ function extractReply(json) {
 }
 
 /**
- * 解析模型返回的内容。个别中转站无视 stream:false 仍返回 SSE，这里一并兼容（这种情况下拿不到工具调用）。
+ * 解析模型返回的内容。非流式返回是 JSON；个别中转无视 stream:false 仍返回 SSE，这里一并兼容。
  * @param {number} status HTTP 状态码
  * @param {string} body 响应体文本
  * @param {string} [contentType] 响应的 Content-Type（只用在「内容是空的」的报错里）
@@ -306,6 +345,79 @@ export function parseResponse(status, body, contentType) {
 }
 
 /**
+ * 解析 SSE 响应（OpenAI Chat Completions、OpenAI Responses、Claude 的流式返回）。
+ * Responses 的流式事件里：文字在 response.output_text.delta，工具调用在 response.output_item.done（item 是 function_call），
+ * 完整的回答在 response.completed 的 response.output 里（有的服务只发这个）。同一段文字、同一个工具调用只算一次。
+ * @param {string} body SSE 文本
+ * @returns {{text:string,toolCalls:{name:string,arguments:object}[]}} 回答文本与工具调用
+ */
+function parseSseReply(body) {
+	let text = "";
+	let fallbackText = "";
+	const toolCalls = [];
+	const seenIds = new Set();
+	const seenSignatures = new Set();
+	const addCall = (name, args, id) => {
+		if (!name) return;
+		const parsed = args ?? {};
+		const signature = `${name}:${JSON.stringify(parsed)}`;
+		if ((id && seenIds.has(id)) || seenSignatures.has(signature)) return;
+		if (id) seenIds.add(id);
+		seenSignatures.add(signature);
+		toolCalls.push({ name, arguments: parsed });
+	};
+	for (const block of body.split(/\r?\n\r?\n/)) {
+		const data = block
+			.split(/\r?\n/)
+			.filter(line => line.startsWith("data:"))
+			.map(line => line.slice(5).trimStart())
+			.join("\n")
+			.trim();
+		if (!data || data === "[DONE]") continue;
+		let json;
+		try {
+			json = JSON.parse(data);
+		} catch {
+			continue;
+		}
+		const type = json?.type;
+		if (type === "response.output_text.delta" || type === "response.refusal.delta") {
+			text += String(json.delta ?? "");
+			continue;
+		}
+		if (type === "response.output_text.done") {
+			if (!text && typeof json.text === "string") fallbackText = json.text;
+			continue;
+		}
+		if (type === "response.output_item.done") {
+			const item = json.item;
+			if (item?.type === "function_call") addCall(item.name, toolArguments(item.arguments), item.call_id || item.id);
+			else if (item?.type === "message" && !text) {
+				const reply = extractResponses({ output: [item] });
+				if (reply.text) fallbackText = reply.text;
+			}
+			continue;
+		}
+		if (type === "response.completed" || type === "response.incomplete") {
+			const payload = json.response ?? {};
+			if (payload.error) throw new UpstreamError(`上游报错：${errorMessage(JSON.stringify(payload.error))}`);
+			if (Array.isArray(payload.output)) {
+				const reply = extractResponses(payload);
+				if (!text && reply.text) fallbackText = reply.text;
+				for (const call of reply.toolCalls) addCall(call.name, call.arguments);
+			}
+			continue;
+		}
+		if (type === "response.failed") throw new UpstreamError(`上游报错：${errorMessage(JSON.stringify(json.response?.error ?? json))}`);
+		if (type === "error" || json?.error) throw new UpstreamError(`上游报错：${errorMessage(JSON.stringify(json))}`);
+		const reply = extractReply(json);
+		if (reply.text) text += reply.text;
+		for (const call of reply.toolCalls) addCall(call.name, call.arguments);
+	}
+	return { text: text || fallbackText, toolCalls };
+}
+
+/**
  * 把响应体解析成回答和工具调用（还没去掉思考过程）。
  * @param {string} body 响应体文本
  * @param {number} status HTTP 状态码
@@ -313,16 +425,7 @@ export function parseResponse(status, body, contentType) {
  * @returns {{text:string,toolCalls:{name:string,arguments:object}[]}} 回答文本与工具调用
  */
 function parseReplyBody(body, status, contentType) {
-	if (/^\s*(data|event):/.test(body)) {
-		const text = body
-			.split(/\r?\n\r?\n/)
-			.flatMap(block => block.split(/\r?\n/).filter(line => line.startsWith("data:")))
-			.map(line => line.slice(5).trim())
-			.filter(data => data && data !== "[DONE]")
-			.map(data => extractReply(JSON.parse(data)).text)
-			.join("");
-		return { text, toolCalls: [] };
-	}
+	if (/^\s*(data|event):/.test(body)) return parseSseReply(body);
 	let json;
 	try {
 		json = JSON.parse(body);
@@ -356,13 +459,40 @@ export function stripThinking(text) {
  * @throws {UpstreamError} 网络失败、非 2xx、上游报错时，message 是可直接给用户看的中文
  */
 export async function callModel(cfg, messages, { maxTokens, timeout = cfg.timeout, tools, now = new Date(), system = cfg.system } = {}) {
+	const started = Date.now();
+	const budget = Number(timeout) > 0 ? Number(timeout) : 60;
+	// 订阅登录：取一个能用的 access token（快过期时先刷新）
+	let active = cfg;
+	if (cfg.auth === "oauth") {
+		try {
+			const auth = await getAccessToken(cfg.oauthProvider);
+			active = { ...cfg, accessToken: auth.accessToken, accountId: auth.accountId };
+		} catch (error) {
+			throw new UpstreamError(failureText(error));
+		}
+	}
 	// 每次请求都在系统提示词最后附上手机上的当前时间（见 src/now.mjs）
-	const request = buildRequest(cfg, `${system}\n\n${describeNow(now)}`, messages, { ...(maxTokens !== undefined && { maxTokens }), tools });
-	let response;
-	try {
-		response = await fetchWithRetry({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout, ...(cfg.policy && { policy: cfg.policy }) });
-	} catch (error) {
-		throw new UpstreamError(`连不上模型服务：${failureText(error)}`);
+	const prompt = `${system}\n\n${describeNow(now)}`;
+	const send = async (config, seconds) => {
+		const request = buildRequest(config, prompt, messages, { ...(maxTokens !== undefined && { maxTokens }), tools });
+		try {
+			return await fetchWithRetry({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout: seconds, ...(cfg.policy && { policy: cfg.policy }) });
+		} catch (error) {
+			throw new UpstreamError(`连不上模型服务：${failureText(error)}`);
+		}
+	};
+	let response = await send(active, Math.max(1, budget - Math.floor((Date.now() - started) / 1000)));
+	// 订阅登录的 access token 可能已经被服务商提前作废：刷新一次再重试
+	if (response.status === 401 && cfg.auth === "oauth") {
+		let auth;
+		try {
+			auth = await refreshOAuth(cfg.oauthProvider);
+		} catch (error) {
+			throw new UpstreamError(failureText(error));
+		}
+		active = { ...cfg, accessToken: auth.accessToken, accountId: auth.accountId };
+		const left = Math.max(1, budget - Math.floor((Date.now() - started) / 1000));
+		response = await send(active, left);
 	}
 	return parseResponse(response.status, typeof response.body === "string" ? response.body : "", headerOf(response.headers, "content-type"));
 }

@@ -63,6 +63,7 @@ export function parseModels(status, body, contentType) {
  * @throws {UpstreamError} 网络失败、非 2xx、返回里没有模型信息时，message 是可直接给用户看的中文
  */
 export async function listModels(source, { timeout = 15 } = {}) {
+	if (source.auth === "oauth") throw new UpstreamError("订阅登录不支持列出模型，请直接填写模型名。");
 	if (source.format === "azure") throw new UpstreamError("Azure OpenAI 没法列出部署，请直接填部署名称。");
 	const { url, headers } = buildModelsRequest(source);
 	let response;

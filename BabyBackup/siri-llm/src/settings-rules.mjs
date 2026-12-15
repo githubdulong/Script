@@ -143,8 +143,17 @@ RULES.VisionPrompt = raw => {
 };
 // 接管项的开关
 for (const { arg } of FEATURES) RULES[arg] = toggle;
-// 每家服务商的密钥和模型名称
-for (const { arg, label } of Object.values(PROVIDERS)) {
+// 每家服务商的密钥和模型名称；支持订阅登录的再加登录方式和订阅模型名
+for (const [id, { arg, label }] of Object.entries(PROVIDERS)) {
+	if (PROVIDERS[id].oauth) {
+		RULES[`${arg}Auth`] = raw => {
+			const text = raw.trim().toLowerCase();
+			if (!text || ["apikey", "api", "key"].includes(text)) return ok("apikey");
+			if (["oauth", "subscription", "sub"].includes(text)) return ok("oauth");
+			return fail(`${label} 的登录方式只能选 apikey（API 密钥）或 oauth（订阅登录）。`);
+		};
+		RULES[`${arg}OAuthModel`] = model(`${label} 的订阅模型名称`);
+	}
 	RULES[`${arg}Key`] = secret(`${label} 的密钥`);
 	RULES[`${arg}Model`] = model(`${label} 的模型名称`);
 }
