@@ -8,6 +8,8 @@
 
 </div>
 
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
 ## ✨ 项目简介
 
 这里收集并整理我在用的 **QuantumultX / Surge / Loon / Scriptable** 脚本与模块，尽量保持可用、好读、方便查找。
