@@ -43,6 +43,8 @@ https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/m
 
 ## Siri 大模型
 
+<img src="icons/siri-llm.png" width="112" align="right" alt="Siri 大模型图标">
+
 - 项目作者：`baby`
 - 模块名称：`Siri 大模型`
 - 模块说明：把 Siri 的通用问答和画图（原本转给千问）改成用你自己的大模型，支持 Grok、Claude、GPT、Gemini、DeepSeek 和 OpenAI 兼容中转

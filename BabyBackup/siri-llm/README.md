@@ -1,4 +1,17 @@
-# siri-llm
+<p align="center">
+  <img src="../icons/siri-llm.png" width="180" alt="Siri 大模型图标">
+</p>
+
+<h1 align="center">Siri 大模型</h1>
+
+<p align="center">把 Siri 的通用问答和画图改成你自己的大模型</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Surge-%E6%94%AF%E6%8C%81-orange?style=flat-square" alt="Surge">
+  <img src="https://img.shields.io/badge/Loon-%E6%94%AF%E6%8C%81-blue?style=flat-square" alt="Loon">
+  <img src="https://img.shields.io/badge/Quantumult%20X-%E6%94%AF%E6%8C%81-brightgreen?style=flat-square" alt="Quantumult X">
+  <img src="https://img.shields.io/badge/Stash-%E6%94%AF%E6%8C%81-purple?style=flat-square" alt="Stash">
+</p>
 
 > 原作者：baby。原仓库已不可访问，当前版本由 [githubdulong/Script](<https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm>) 的 `BabyBackup/siri-llm` 目录备份维护。
 
