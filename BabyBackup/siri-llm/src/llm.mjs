@@ -332,12 +332,35 @@ export function stripThinking(text) {
  * @returns {Promise<{text:string,toolCalls:{name:string,arguments:object}[]}>} 回答文本与工具调用
  * @throws {UpstreamError} 网络失败、非 2xx、上游报错时，message 是可直接给用户看的中文
  */
+/** 空闲连接复用失效或代理隧道瞬断的常见传输层错误（不含超时），剩余时间充足时自动重试一次 */
+const TRANSIENT_DROP = /\bEOF\b|reset by peer|connection reset|broken pipe|socket hang up|stream closed|unexpected end|UND_ERR_SOCKET/i;
+const MIN_RETRY_SECONDS = 10;
+
+/**
+ * 发送请求；若遇到 Read stream EOF 等瞬时断流且剩余预算不少于 MIN_RETRY_SECONDS 秒，自动重发一次。
+ * 注意：收到 EOF 的死连接已被底层连接池淘汰，重发会自然新建连接；不要手动注入 Connection: close，否则在 HTTP/2 上游（RFC 9113 §8.2.2）会被判为非法头。
+ * @param {object} request 交给 fetch 的请求参数（timeout 单位秒）
+ * @param {() => number} [clock] 当前毫秒时间戳（供测试注入）
+ * @returns {Promise<object>} 响应
+ */
+export async function fetchWithRetry(request, clock = Date.now) {
+	const started = clock();
+	try {
+		return await fetch(request);
+	} catch (error) {
+		const total = Number(request.timeout) || 0;
+		const remain = Math.floor((total * 1000 - (clock() - started)) / 1000);
+		if (!TRANSIENT_DROP.test(failureText(error)) || remain < MIN_RETRY_SECONDS) throw error;
+		return fetch({ ...request, timeout: remain });
+	}
+}
+
 export async function callModel(cfg, messages, { maxTokens, timeout = cfg.timeout, tools, now = new Date(), system = cfg.system } = {}) {
 	// 每次请求都在系统提示词最后附上手机上的当前时间（见 src/now.mjs）
 	const request = buildRequest(cfg, `${system}\n\n${describeNow(now)}`, messages, { ...(maxTokens !== undefined && { maxTokens }), tools });
 	let response;
 	try {
-		response = await fetch({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout, ...(cfg.policy && { policy: cfg.policy }) });
+		response = await fetchWithRetry({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout, ...(cfg.policy && { policy: cfg.policy }) });
 	} catch (error) {
 		throw new UpstreamError(`连不上模型服务：${failureText(error)}`);
 	}

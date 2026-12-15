@@ -2,7 +2,7 @@ import { base64ToBytes, bytesToBase64, describeImage, randomHex } from "./bytes.
 import { IMAGE_HOST, IMAGE_PATH, USER_AGENT } from "./constants.mjs";
 import { fetch } from "./deps.mjs";
 import { headerOf } from "./headers.mjs";
-import { UpstreamError, endpoint, errorMessage, failureText, mergeHeaders, notJsonError } from "./llm.mjs";
+import { UpstreamError, endpoint, errorMessage, failureText, fetchWithRetry, mergeHeaders, notJsonError } from "./llm.mjs";
 import { CHUNK_CHARS, MAX_CHUNKS, saveImage } from "./state.mjs";
 
 /** 图片原文件的大小上限：最多 MAX_CHUNKS 块，每块 CHUNK_CHARS 个 base64 字符（3 字节变 4 个字符） */
@@ -25,13 +25,24 @@ export const IMAGE_TOOL = {
 	},
 };
 
+/** Gemini 原生生图模型（如 gemini-nano-banana-3、gemini-2.5-flash-image）不支持 OpenAI 兼容层背后的 :predict，必须走原生 :generateContent */
+const isGeminiNativeImage = image => image.provider === "gemini" && !/^imagen/i.test(image.model);
+
 /**
- * 构造画图请求（OpenAI 风格的 /images/generations）。
- * @param {{baseURL:string,key:string,model:string,extra:object,userAgent?:string,headers?:object}} image resolveConfig 里的 image 配置（自定义服务商的 User-Agent 和额外请求头也会带上）
+ * 构造画图请求：默认用 OpenAI 风格的 /images/generations；Gemini 原生生图模型改走 /models/{model}:generateContent。
+ * @param {{provider?:string,baseURL:string,key:string,model:string,extra:object,userAgent?:string,headers?:object}} image resolveConfig 里的 image 配置（自定义服务商的 User-Agent 和额外请求头也会带上）
  * @param {string} prompt 画图用的描述
  * @returns {{url:string,headers:Record<string,string>,body:string}} 请求
  */
 export function buildImageRequest(image, prompt) {
+	if (isGeminiNativeImage(image)) {
+		const root = image.baseURL.replace(/\/+$/, "").replace(/\/openai$/i, "");
+		return {
+			url: `${root}/models/${encodeURIComponent(image.model)}:generateContent`,
+			headers: mergeHeaders({ "Content-Type": "application/json", Accept: "application/json", "User-Agent": image.userAgent || USER_AGENT, ...(image.key && { "x-goog-api-key": image.key }) }, image.headers),
+			body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"] }, ...image.extra }),
+		};
+	}
 	return {
 		url: endpoint(image.baseURL, "/images/generations"),
 		headers: mergeHeaders({ "Content-Type": "application/json", Accept: "application/json", "User-Agent": image.userAgent || USER_AGENT, ...(image.key && { Authorization: `Bearer ${image.key}` }) }, image.headers),
@@ -40,7 +51,7 @@ export function buildImageRequest(image, prompt) {
 }
 
 /**
- * 解析画图接口的返回：可能是 base64（gpt-image、Gemini），也可能是图片网址（Grok、DALL-E 3、部分中转）。
+ * 解析画图接口的返回：可能是 base64（gpt-image、Gemini）、图片网址（Grok、DALL-E 3、部分中转），或 Gemini 原生 generateContent 的 inlineData。
  * @param {number} status HTTP 状态码
  * @param {string} body 响应体文本
  * @param {string} [contentType] 响应的 Content-Type（只用在「内容是空的」的报错里）
@@ -60,6 +71,12 @@ export function parseImageResponse(status, body, contentType) {
 	const item = json.data?.[0] ?? json.images?.[0];
 	if (item?.b64_json || item?.b64) return { b64: item.b64_json ?? item.b64 };
 	if (typeof item?.url === "string") return { url: item.url };
+	for (const candidate of Array.isArray(json.candidates) ? json.candidates : []) {
+		for (const part of Array.isArray(candidate?.content?.parts) ? candidate.content.parts : []) {
+			const data = part?.inlineData?.data ?? part?.inline_data?.data;
+			if (typeof data === "string" && data) return { b64: data };
+		}
+	}
 	throw new UpstreamError("上游没有返回图片。");
 }
 
@@ -73,7 +90,7 @@ export function parseImageResponse(status, body, contentType) {
 async function downloadImage(url, { timeout, policy }) {
 	let response;
 	try {
-		response = await fetch({ url, method: "GET", headers: { Accept: "image/*", "User-Agent": USER_AGENT }, timeout, "binary-mode": true, ...(policy && { policy }) });
+		response = await fetchWithRetry({ url, method: "GET", headers: { Accept: "image/*", "User-Agent": USER_AGENT }, timeout, "binary-mode": true, ...(policy && { policy }) });
 	} catch (error) {
 		throw new UpstreamError(`下载图片失败：${failureText(error)}`);
 	}
@@ -92,15 +109,17 @@ async function downloadImage(url, { timeout, policy }) {
  * @throws {UpstreamError} 请求失败、返回里没有图片时
  */
 export async function generateImage(image, prompt, { timeout, policy }) {
+	const started = Date.now();
 	const request = buildImageRequest(image, prompt);
 	let response;
 	try {
-		response = await fetch({ ...request, method: "POST", timeout, ...(policy && { policy }) });
+		response = await fetchWithRetry({ ...request, method: "POST", timeout, ...(policy && { policy }) });
 	} catch (error) {
 		throw new UpstreamError(`连不上画图服务：${failureText(error)}`);
 	}
 	const result = parseImageResponse(response.status, typeof response.body === "string" ? response.body : "", headerOf(response.headers, "content-type"));
-	const bytes = result.b64 ? base64ToBytes(result.b64) : await downloadImage(result.url, { timeout, policy });
+	const remain = Math.max(1, Math.floor((timeout * 1000 - (Date.now() - started)) / 1000));
+	const bytes = result.b64 ? base64ToBytes(result.b64) : await downloadImage(result.url, { timeout: remain, policy });
 	if (bytes.length === 0) throw new UpstreamError("上游返回的图片是空的。");
 	return bytes;
 }

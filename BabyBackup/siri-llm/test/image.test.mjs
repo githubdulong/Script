@@ -24,6 +24,21 @@ test("parseImageResponse：base64、网址、硅基流动的 images[]、另一�
 	assert.deepEqual(parseImageResponse(200, JSON.stringify({ data: [{ url: "https://x.test/a.png", revised_prompt: "p" }] })), { url: "https://x.test/a.png" });
 	assert.deepEqual(parseImageResponse(200, JSON.stringify({ images: [{ url: "https://x.test/b.png" }] })), { url: "https://x.test/b.png" });
 	assert.deepEqual(parseImageResponse(200, JSON.stringify({ data: [{ b64: "QUJD" }] })), { b64: "QUJD" });
+	assert.deepEqual(parseImageResponse(200, JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }, { inlineData: { mimeType: "image/png", data: "QUJD" } }] } }] })), { b64: "QUJD" });
+	assert.deepEqual(parseImageResponse(200, JSON.stringify({ candidates: [{ content: { parts: [{ inline_data: { mime_type: "image/png", data: "QUJD" } }] } }] })), { b64: "QUJD" });
+});
+
+test("buildImageRequest：Gemini 原生生图模型走 generateContent（x-goog-api-key），Imagen 仍走 OpenAI 兼容层", () => {
+	const nativeReq = buildImageRequest({ provider: "gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", key: "AIza-1", model: "gemini-nano-banana-3", extra: {} }, "a cat");
+	assert.equal(nativeReq.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
+	assert.equal(nativeReq.headers["x-goog-api-key"], "AIza-1");
+	assert.equal(nativeReq.headers.Authorization, undefined);
+	assert.deepEqual(JSON.parse(nativeReq.body), { contents: [{ parts: [{ text: "a cat" }] }], generationConfig: { responseModalities: ["IMAGE"] } });
+
+	const imagenReq = buildImageRequest({ provider: "gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", key: "AIza-1", model: "imagen-3.0-generate-002", extra: { response_format: "b64_json" } }, "a cat");
+	assert.equal(imagenReq.url, "https://generativelanguage.googleapis.com/v1beta/openai/images/generations");
+	assert.equal(imagenReq.headers.Authorization, "Bearer AIza-1");
+	assert.deepEqual(JSON.parse(imagenReq.body), { model: "imagen-3.0-generate-002", prompt: "a cat", response_format: "b64_json" });
 });
 
 test("parseImageResponse：各种出错情形都给出中文原因", () => {
@@ -142,4 +157,29 @@ test("inspectImage：给出格式和尺寸；太大、认不出格式时抛出�
 	assert.throws(() => inspectImage(Uint8Array.from([1, 2, 3])), /图片格式不支持/);
 	assert.equal(storedKeys().length, 0);
 	assert.equal(surge.store.has("SiriLLM"), false);
+});
+
+test("generateImage：遇到 Read stream EOF 自动重试一次；下载图片时扣减已耗用的时间", async t => {
+	const originalPost = globalThis.$httpClient.post;
+	const originalGet = globalThis.$httpClient.get;
+	t.after(() => {
+		globalThis.$httpClient.post = originalPost;
+		globalThis.$httpClient.get = originalGet;
+	});
+	const png = fakePng(64, 64);
+	let postCount = 0;
+	let downloadTimeout = 0;
+	globalThis.$httpClient.post = (_opts, cb) => {
+		postCount++;
+		if (postCount === 1) return cb("Read stream EOF");
+		setTimeout(() => cb(null, { status: 200, headers: { "content-type": "application/json" } }, JSON.stringify({ data: [{ url: `https://${IMAGE_HOST}/a.png` }] })), 1100);
+	};
+	globalThis.$httpClient.get = (opts, cb) => {
+		downloadTimeout = opts.timeout;
+		cb(null, { status: 200, headers: { "content-type": "image/png" } }, png);
+	};
+	const bytes = await generateImage(imageCfg("/v1"), "p", { timeout: 30 });
+	assert.equal(postCount, 2);
+	assert.ok(downloadTimeout <= 28 && downloadTimeout >= 25, `下载超时应扣除生图已耗秒数：${downloadTimeout}`);
+	assert.deepEqual([...bytes], [...png]);
 });

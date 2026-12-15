@@ -4,7 +4,7 @@ import { setInput, surge } from "./surge-global.mjs";
 import { bytesToBase64 } from "../src/bytes.mjs";
 import { BLANK_REFINEMENTS, DEFAULT_COMPOSE_PROMPT, DEFAULT_REFINEMENTS, composeSystem } from "../src/compose.mjs";
 import { defaultSystemPrompt } from "../src/config.mjs";
-import { IMAGE_HOST, IMAGE_PATH } from "../src/constants.mjs";
+import { IMAGE_HOST, IMAGE_PATH, SIRI_HOST } from "../src/constants.mjs";
 import { MAX_IMAGE_BYTES } from "../src/image.mjs";
 import { run } from "../src/main.mjs";
 import { run as serveImage } from "../src/serve-image.mjs";
@@ -18,10 +18,10 @@ const openaiReply = content => ({ choices: [{ message: { role: "assistant", cont
 const toolCall = args => ({ choices: [{ finish_reason: "tool_calls", message: { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "generate_image", arguments: JSON.stringify(args) } }] } }] });
 
 /** 触发一次请求脚本，返回 $done 的参数与解析好的 Siri 响应；不传 body 时用默认的一句问话，传 undefined 表示「没有请求体」 */
-async function trigger({ args, headers, ...rest }) {
+async function trigger({ args, headers, url, ...rest }) {
 	const body = "body" in rest ? rest.body : ask();
 	surge.done.length = 0;
-	setInput({ body, argument: argString(args), headers });
+	setInput({ body, argument: argString(args), headers, ...(url && { url }) });
 	await run();
 	assert.equal(surge.done.length, 1, "$done 必须恰好调用一次");
 	assert.deepEqual(surge.blocked, [], "测试不能访问外网");
@@ -299,6 +299,31 @@ test("多轮：input 里的历史消息按顺序转给模型", async t => {
 		up.requests[0].body.messages.map(m => m.role),
 		["system", "user", "assistant", "user"],
 	);
+});
+
+test("续聊：/v1/sessions/<session_id>/responses 复用 session_id、不重复发 session.created，且在 input 仅含新消息时自动拼接缓存历史", async t => {
+	let turn = 0;
+	const up = await startUpstream((_, res) => reply(res, openaiReply(++turn === 1 ? "你好，小明。" : "你叫小明。")));
+	t.after(() => up.close());
+	surge.reset();
+	const first = await trigger({ body: ask("我叫小明"), args: relayArgs(up) });
+	const sessionId = first.frames.find(f => f.event === "session.created").data["session.created"].id;
+	assert.match(sessionId, /^sess_/);
+
+	const second = await trigger({
+		url: `https://${SIRI_HOST}/v1/sessions/${sessionId}/responses`,
+		body: ask("我叫什么"),
+		args: relayArgs(up),
+	});
+	assert.equal(second.json.content, "你叫小明。");
+	assert.ok(!second.frames.some(f => f.event === "session.created"), "续聊不重复发 session.created");
+	assert.equal(second.frames.find(f => f.event === "session.response.created").data["session.response.created"].session_id, sessionId);
+	assert.equal(second.frames.at(-1).data["session.response.done"].session_id, sessionId);
+	assert.deepEqual(up.requests[1].body.messages.slice(1), [
+		{ role: "user", content: "我叫小明" },
+		{ role: "assistant", content: "你好，小明。" },
+		{ role: "user", content: "我叫什么" },
+	]);
 });
 
 test("视频：模型按提示词说明做不了，脚本不会尝试别的（回答原样显示）", async t => {

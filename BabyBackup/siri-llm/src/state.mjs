@@ -125,3 +125,47 @@ export function loadImage(id) {
 	}
 	return { mime: head.mime, b64: pieces.join("") };
 }
+
+/** 续聊会话历史（独立键名，不与统计状态混在一起；只存纯文本，避免 base64 图片占满存储） */
+const SESSIONS_KEY = "SiriLLMSessions";
+const KEEP_SESSIONS = 5;
+const MAX_SESSION_MESSAGES = 20;
+const MAX_SESSION_TEXT_CHARS = 4000;
+
+const sanitizeSessionMessages = messages =>
+	messages
+		.slice(-MAX_SESSION_MESSAGES)
+		.map(message => ({
+			role: message.role === "assistant" ? "assistant" : "user",
+			parts: (Array.isArray(message.parts) ? message.parts : [])
+				.map(part => (part?.type === "image" ? { type: "text", text: "[图片]" } : typeof part?.text === "string" && part.text.trim() ? { type: "text", text: part.text.slice(0, MAX_SESSION_TEXT_CHARS) } : null))
+				.filter(Boolean),
+		}))
+		.filter(message => message.parts.length > 0);
+
+/**
+ * 读取指定 sessionId 缓存的对话历史。
+ * @param {string} id 会话编号
+ * @returns {{role:string,parts:{type:"text",text:string}[]}[]} 历史消息；没有时为空数组
+ */
+export function loadSession(id) {
+	if (!id) return [];
+	const list = Storage.getItem(SESSIONS_KEY, []);
+	const hit = Array.isArray(list) ? list.find(entry => entry?.id === id) : null;
+	return Array.isArray(hit?.messages) ? hit.messages : [];
+}
+
+/**
+ * 保存指定 sessionId 的对话历史，只保留最近的 KEEP_SESSIONS 个会话。
+ * @param {string} id 会话编号
+ * @param {{role:string,parts:object[]}[]} messages 完整消息列表
+ */
+export function saveSession(id, messages) {
+	if (!id) return;
+	const clean = sanitizeSessionMessages(messages);
+	if (!clean.length) return;
+	const list = Storage.getItem(SESSIONS_KEY, []);
+	const kept = (Array.isArray(list) ? list : []).filter(entry => entry?.id && entry.id !== id);
+	kept.push({ id, messages: clean, t: Date.now() });
+	Storage.setItem(SESSIONS_KEY, kept.slice(-KEEP_SESSIONS));
+}
