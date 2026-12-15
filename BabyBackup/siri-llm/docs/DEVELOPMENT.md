@@ -51,7 +51,7 @@ src/config.mjs       参数解析与校验
 src/providers.mjs    服务商表（想再兼容一家，在这里加一行；`textOnly` 标出不能识图的型号，`body` 是对话请求里固定带的参数）
 src/custom.mjs       自定义服务商：设置项的名字、接口格式和模板、请求头 / 请求体参数的校验、整理成配置
 src/urls.mjs         服务商地址的整理（自动补 /v1、Azure 的资源地址和 api-version、认 Google 的地址）
-src/llm.mjs          构造请求、解析 OpenAI / Claude 两种格式的返回（含工具调用）、请求被对方断开时重发一次（fetchWithRetry）
+src/llm.mjs          构造请求、解析 OpenAI / Claude 两种格式的返回（含工具调用）、请求被对方断开、上游回 503 时重发一次（fetchWithRetry）
 src/image.mjs        画图工具、画图接口（Google 地址走 Gemini 原生 :generateContent，其余是 /images/generations）、把图片存到本地；生成加下载共用一份时间额度
 src/balance.mjs      余额查询（带缓存）
 src/siri.mjs         Siri（千问协议）的请求解析与响应事件生成（文字、画图）
@@ -82,8 +82,9 @@ test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明
 - 设置面板的网页端程序（`src/web-client.mjs`）是一个自给自足的函数，页面把它的源码原样放进 `<script>`。测试在隔离的沙盒里用假浏览器运行它（也运行打包压缩后的版本），所以它引用了模块里的任何变量都会当场失败；同时检查它不使用 `innerHTML` 之类会把文字当成网页代码的接口。
 - 玻璃折射脚本（`src/web-glass.mjs`）同样是自给自足的函数，页面把它放在网页端程序前面运行。做法：背后一块固定的 WebGL 画布（`#glass-bg`）画动态背景；每块大玻璃（卡片、标签栏、保存栏、弹层、对话框）里放一块 2D 画布，共用一个 WebGL 着色器算好边缘折射、色散、磨砂和高光，再 `drawImage` 拷进去，只画屏幕上看得见的一截。背景是算出来的，不用贴图；不依赖 `backdrop-filter` 引用 SVG 滤镜（Safari 不支持）。着色器在显卡上跑，测试管不到：假 WebGL 只核对「着色器里声明的 uniform 都设了、设的都声明了」、每个滑杆对应的值、什么时候画、画哪一截、出问题怎么退回去。它的样子要在真浏览器里看：`npm run dev` 打开面板，调窗口尺寸、切浅色 / 深色，拖「外观」里的滑杆。背景色取自样式表里的 `--g-*` 变量（没有 WebGL 时的静态背景用的是同一组），改颜色改那里。
 - 本地图片：Surge 单个存储值最大 4MB，所以按每块 3,000,000 个 base64 字符拆开存（`SiriLLMImage_<id>`、`SiriLLMImage_<id>_<序号>`，第一块带 `parts`）。单张最多 4 块（9 MB），所有图合计最多 6 块；只有一块的图和旧格式相同。
-- 追问：Siri 接着问时发往 `/v1/sessions/<会话号>/responses`（抓包确认），请求里只有新的一句话和 `previous_choice_id`；这个地址不拦的话，请求会原样发给千问，千问返回 `session not exist or expired`，Siri 显示「无法从千问获得回答」。前文存在 `SiriLLMSessions`（`src/session.mjs`），整块读写，所以有条数、字数、段数和时间的上限；图片只留一句说明。追问的响应沿用地址里的会话号，开头不发 `session.created`：这一点是照首次回答推的，没抓到千问对追问的真实响应，只有 @Rabbit-Spec 在 iOS 和 Mac 上测试过这种写法。要对照，在设置里关掉「Siri 对话」接管，让千问真的答一次首问和一次追问，抓下来看。
+- 追问：Siri 接着问时发往 `/v1/sessions/<会话号>/responses`（抓包确认），请求里只有新的一句话和 `previous_choice_id`；这个地址不拦的话，请求会原样发给千问，千问返回 `session not exist or expired`，Siri 显示「无法从千问获得回答」。前文存在 `SiriLLMSessions`（`src/session.mjs`），整块读写，所以有条数、字数、段数和时间的上限。照片跟着存：视觉智能的追问请求里没有照片（抓包确认），不存的话模型只看到一句说明，会答「没收到图片」。各段对话的照片合计不超过 `KEEP_PHOTO_CHARS`（240 万个 base64 字符，给 Surge 单个存储值 4MB 的上限留足余量），超出的从最早的开始换成一句说明；整块写不进去时去掉照片再存一次；模型不能识图时不存。追问的响应沿用地址里的会话号，开头不发 `session.created`：这一点是照首次回答推的，没抓到千问对追问的真实响应，只有 @Rabbit-Spec 在 iOS 和 Mac 上测试过这种写法。要对照，在设置里关掉「Siri 对话」接管，让千问真的答一次首问和一次追问，抓下来看。
 - 断流重发：连接被复用时，如果对方已经把它关掉，会报 `EOF`、`Connection reset by peer` 之类的错，原样重发一次通常就通（`src/llm.mjs` 的 `fetchWithRetry`，对话、画图、下载都走它）。只认这类错误：超时、DNS、证书不重发；剩下的时间不到 10 秒也不重发。不加 `Connection: close`，HTTP/2 不允许这个头。
+- 上游忙：抓包里 Gemini 回过一次 503（`UNAVAILABLE`，「This model is currently experiencing high demand」）。`fetchWithRetry` 对 503 隔 1 秒（util 的 `wait`，Surge 手册确认脚本支持 `setTimeout`）再发一次，同样只一次、剩不到 10 秒不发，重发的超时是剩下的秒数减去等的 1 秒。只认 503：429（限流）、502 / 504（网关）、529（Claude 过载）不重发，要加再说。日志里会有「上游回 503（太忙），1 秒后重发一次」。
 
 ## 自己托管脚本
 

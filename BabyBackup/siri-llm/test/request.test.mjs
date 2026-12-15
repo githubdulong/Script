@@ -155,6 +155,32 @@ test("上游报错 / 连不上：错误分行显示在 Siri 里，累计失败�
 	assert.deepEqual([state().ok ?? 0, state().fail], [0, 2]);
 });
 
+test("上游忙（503）：隔 1 秒自动重发一次，第二次成功就照常回答；两次都忙才显示「上游返回 503」", async t => {
+	let busy = 0;
+	const up = await startUpstream((_, res) => (busy-- > 0 ? reply(res, { error: { code: 503, message: "high demand", status: "UNAVAILABLE" } }, 503) : reply(res, openaiReply("好的"))));
+	t.after(() => up.close());
+	surge.reset();
+	const original = console.log;
+	const logs = [];
+	console.log = (...args) => logs.push(args.join(" "));
+	let ok;
+	let failed;
+	try {
+		const args = relayArgs(up, { LogLevel: "INFO" });
+		busy = 1;
+		ok = await trigger({ args });
+		busy = 2;
+		failed = await trigger({ args });
+	} finally {
+		console.log = original;
+	}
+	assert.equal(ok.json.content, "好的");
+	assert.equal(failed.json.content, "请求失败\n服务商：中转 · m-1\n原因：上游返回 503：high demand");
+	assert.equal(up.requests.length, 4, "每次提问最多重发一次");
+	assert.deepEqual([state().ok, state().fail], [1, 1]);
+	assert.equal(logs.filter(line => line.includes("上游回 503（太忙），1 秒后重发一次")).length, 2, "日志里写明重发过");
+});
+
 test("模型返回空内容：显示提示并记为失败", async t => {
 	const up = await startUpstream((_, res) => reply(res, openaiReply("   ")));
 	t.after(() => up.close());
@@ -896,15 +922,68 @@ test("追问失败的那一轮不进前文：下一次追问接在上一次成�
 	assert.deepEqual(talkOf(up.requests.at(-1)), [said("user", "你好"), said("assistant", "好的"), said("user", "第三问")]);
 });
 
-test("追问：之前发过的图片不再带上，只留一句说明；图片数据不会再发给模型，也不会存进本地", async t => {
+test("追问：之前发过的照片跟着带上，模型接着看图回答；照片存在本地", async t => {
 	const up = await startUpstream((_, res) => reply(res, openaiReply("一只猫")));
 	t.after(() => up.close());
 	surge.reset();
 	const first = await trigger({ args: relayArgs(up), body: siriBody([IMG, { type: "text", text: "这是什么" }]) });
 	await trigger({ args: relayArgs(up), url: FOLLOW_UP(created(first.frames)), body: followUp("它几岁了") });
-	assert.deepEqual(talkOf(up.requests[1]), [said("user", `${IMAGE_GONE}\n这是什么`), said("assistant", "一只猫"), said("user", "它几岁了")]);
-	assert.ok(!JSON.stringify(up.requests[1].body).includes("QUJDRA"));
-	assert.ok(!surge.store.get("SiriLLMSessions").includes("QUJDRA"));
+	assert.deepEqual(talkOf(up.requests[1]), [said("user", [IMG, { type: "text", text: "这是什么" }]), said("assistant", "一只猫"), said("user", "它几岁了")]);
+	assert.ok(surge.store.get("SiriLLMSessions").includes("QUJDRA=="));
+});
+
+test("视觉智能的追问：请求里只有新的一句话（抓包如此），照片从存下的前文里带上，识图提示词照用", async t => {
+	const up = await startUpstream(countedReplies(() => up));
+	t.after(() => up.close());
+	surge.reset();
+	const headers = { "user-agent": AGENTS.vision };
+	const first = await trigger({ args: relayArgs(up), headers, body: visionBody([IMG]) });
+	const next = await trigger({ args: relayArgs(up), headers, url: FOLLOW_UP(created(first.frames)), body: visionBody([{ type: "text", text: "这是什么模型" }], { previous_choice_id: choiceOf(first.frames) }) });
+	assert.equal(next.json.content, "第2次回答");
+	assert.equal(next.frames.at(-1).data["session.response.done"].model, SIRI_VISION_MODEL_ID);
+	const second = up.requests[1];
+	expectSystem(second.body.messages[0].content, DEFAULT_VISION_PROMPT);
+	assert.deepEqual(talkOf(second), [said("user", [IMG]), said("assistant", "第1次回答"), said("user", "这是什么模型")]);
+
+	const third = await trigger({ args: relayArgs(up), headers, url: FOLLOW_UP(created(first.frames)), body: visionBody([{ type: "text", text: "产地呢" }], { previous_choice_id: choiceOf(next.frames) }) });
+	assert.equal(third.json.content, "第3次回答");
+	assert.deepEqual(talkOf(up.requests[2]), [said("user", [IMG]), said("assistant", "第1次回答"), said("user", "这是什么模型"), said("assistant", "第2次回答"), said("user", "产地呢")], "第二次追问照片还在");
+});
+
+test("追问的日志写明带上了几条前文、几张照片：照片没带上时一眼看得出", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("好的")));
+	t.after(() => up.close());
+	surge.reset();
+	const original = console.log;
+	const logs = [];
+	console.log = (...args) => logs.push(args.join(" "));
+	try {
+		const args = relayArgs(up, { LogLevel: "INFO" });
+		const headers = { "user-agent": AGENTS.vision };
+		const photo = await trigger({ args, headers, body: visionBody([IMG]) });
+		await trigger({ args, headers, url: FOLLOW_UP(created(photo.frames)), body: visionBody([{ type: "text", text: "这是什么" }]) });
+		const text = await trigger({ args });
+		await trigger({ args, url: FOLLOW_UP(created(text.frames)), body: followUp("再问") });
+	} finally {
+		console.log = original;
+	}
+	const lines = logs.filter(line => line.includes("追问："));
+	assert.deepEqual(
+		lines.map(line => line.slice(line.indexOf("追问："))),
+		["追问：带上前文 2 条，照片 1 张", "追问：带上前文 2 条，照片 0 张"],
+	);
+});
+
+test("追问：模型看不见照片（deepseek-v4-pro）时不存照片，追问里只有一句说明", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("看不到图片")));
+	t.after(() => up.close());
+	surge.reset();
+	surge.route = url => url.replace("https://api.deepseek.com", up.url);
+	const args = { Provider: "deepseek", DeepSeekKey: "sk-d", DeepSeekModel: "deepseek-v4-pro" };
+	const first = await trigger({ args, body: siriBody([IMG, { type: "text", text: "这是什么" }]) });
+	await trigger({ args, url: FOLLOW_UP(created(first.frames)), body: followUp("它几岁了") });
+	assert.deepEqual(talkOf(up.requests[1]), [said("user", `${IMAGE_GONE}\n这是什么`), said("assistant", "看不到图片"), said("user", "它几岁了")]);
+	assert.ok(!surge.store.get("SiriLLMSessions").includes("QUJDRA"), "存了也用不上的照片不留在本地");
 });
 
 test("追问：请求里自己带着之前的回答时，那就是完整的对话，不再重复接前文", async t => {

@@ -10,7 +10,7 @@ import { notify } from "./notify.mjs";
 import { APP, FIX_HINT, PARAMS } from "./platform.mjs";
 import { recallConversation, rememberConversation } from "./session.mjs";
 import { loadArgs } from "./settings.mjs";
-import { SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, describeShape, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
+import { IMAGE_GONE, SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, describeShape, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
 import { recordPass, recordRequest } from "./state.mjs";
 import { noVisionText, visionSummary } from "./vision.mjs";
 
@@ -177,7 +177,8 @@ function openSession(url, asked) {
 	if (!id) return { session: { id: newSessionId(), resumed: false }, messages: asked };
 	// 请求里已经带着之前的回答，说明发来的就是完整的对话，不用再接
 	const before = asked.some(message => message.role === "assistant") ? [] : recallConversation(id);
-	if (before.length) log.info(`追问：带上前文 ${before.length} 条`);
+	const photos = before.flatMap(message => message.parts).filter(part => part.type === "image").length;
+	if (before.length) log.info(`追问：带上前文 ${before.length} 条，照片 ${photos} 张`);
 	else log.warn("追问：没找到这段对话的前文（已过期或没存下来），只按这一句回答");
 	return { session: { id, resumed: true }, messages: [...before, ...asked] };
 }
@@ -230,7 +231,11 @@ export async function run() {
 		recordRequest({ ok: outcome.ok, kind: outcome.kind, feature, provider: cfg.provider, label: cfg.label, model: cfg.model, ms, chars: outcome.text.length, error: outcome.error });
 		log.info(`${outcome.kind === "image" ? "绘图" : ACTION[feature]} ${cfg.label ?? "-"} ${cfg.model ?? "-"} ${outcome.ok ? "成功" : `失败：${outcome.error}`} · ${ms} 毫秒 · ${outcome.text.length} 字`);
 
-		if (outcome.ok) rememberConversation(session.id, [...messages, { role: "assistant", parts: [{ type: "text", text: outcome.text }] }]);
+		if (outcome.ok) {
+			// 模型看不见照片就不存：存了也用不上，还占着本地存储
+			const talk = cfg.vision ? messages : stripImages(messages, IMAGE_GONE);
+			rememberConversation(session.id, [...talk, { role: "assistant", parts: [{ type: "text", text: outcome.text }] }]);
+		}
 
 		const continueUrl = cfg.site || FALLBACK_SITE;
 		const body = buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, session });

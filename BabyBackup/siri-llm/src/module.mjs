@@ -2,8 +2,9 @@ import { ARGUMENTS, ON_OFF } from "./arguments.mjs";
 import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SIRI_HOST } from "./constants.mjs";
 
 const NAME = "Siri 大模型";
-const AUTHOR = "ios151[https://t.me/ios151]";
+const AUTHOR = "baby";
 const HOMEPAGE = "https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm";
+const ICON = "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png";
 const HOSTS = [SIRI_HOST, OAUTH_HOST, IMAGE_HOST];
 /** iOS 设置里「千问 > 反馈与申诉」打开的地址，会直接跳到设置面板（Stash 磁贴点一下就到） */
 const ENTRY_URL = `https://${OAUTH_HOST}${ENTRY_PATH}`;
@@ -27,7 +28,7 @@ const scriptUrl = scriptBase => name => {
 };
 
 /** 图标地址：脚本前缀末尾的 /dist 换成 /docs/icon.png；前缀不是这个形状（或没给）就没有图标 */
-const iconUrl = scriptBase => (/\/dist\/*$/.test(scriptBase) ? scriptBase.replace(/\/dist\/*$/, "/docs/icon.png") : "");
+const iconUrl = scriptBase => (/\/dist\/*$/.test(scriptBase) ? ICON : "");
 
 /**
  * 生成 Surge 模块（.sgmodule）的文本。

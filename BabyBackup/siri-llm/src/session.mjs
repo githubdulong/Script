@@ -1,6 +1,6 @@
 import { Storage } from "./deps.mjs";
 import { log } from "./log.mjs";
-import { IMAGE_GONE, stripImages } from "./siri.mjs";
+import { IMAGE_GONE } from "./siri.mjs";
 
 /** 追问的请求里只有新的一句话，前文要自己记：回答之后把对话存下来，追问时按会话号取回 */
 const KEY = "SiriLLMSessions";
@@ -10,6 +10,8 @@ export const KEEP_MS = 60 * 60 * 1000;
 export const KEEP_SESSIONS = 6;
 export const KEEP_MESSAGES = 24;
 export const KEEP_CHARS = 24_000;
+/** 照片（base64）合计最多留几个字符：Surge 单个存储值最大 4MB，要给文字留足余量 */
+export const KEEP_PHOTO_CHARS = 2_400_000;
 
 /** 读出所有已存的对话 { 会话号: { t: 最后一次回答的时间, messages } }；没有或坏了都当作空 */
 function readSessions() {
@@ -27,6 +29,26 @@ function fit(messages) {
 }
 
 /**
+ * 照片只留最新的：从最新的一段、最新的一条往回数，合计不超过 room 个字符；更早的和放不下的换成一句说明。
+ * 各段对话合起来算，纯文字的对话不占额度。不修改入参。
+ */
+function thinPhotos(entries, room) {
+	const thin = part => {
+		if (part.type !== "image") return part;
+		if (part.data.length > room) return { type: "text", text: IMAGE_GONE };
+		room -= part.data.length;
+		return part;
+	};
+	const thinMessages = messages => messages.reduceRight((kept, message) => [{ ...message, parts: message.parts.map(thin) }, ...kept], []);
+	return entries.reduceRight((kept, [id, entry]) => [[id, { ...entry, messages: thinMessages(entry.messages) }], ...kept], []);
+}
+
+/** 写进本地存储；没写进去就抛错 */
+function save(entries) {
+	if (Storage.setItem(KEY, Object.fromEntries(entries)) === false) throw new Error("写入本地存储失败");
+}
+
+/**
  * 取回一段对话的前文。
  * @param {string} id 会话号
  * @param {number} [now] 现在的时间（毫秒），供测试注入
@@ -38,7 +60,8 @@ export function recallConversation(id, now = Date.now()) {
 }
 
 /**
- * 存下一段对话（到这次回答为止）。图片不留，只留一句说明；太长的前文从最早的开始丢；只留最近的几段。
+ * 存下一段对话（到这次回答为止）。照片跟着存，追问时模型还要看；合计放不下的从最早的开始换成一句说明。
+ * 太长的前文从最早的开始丢；只留最近的几段。
  * 这是尽力而为：存不下不影响本次回答，只是追问时模型看不到前文。
  * @param {string} id 会话号
  * @param {{role:string,parts:object[]}[]} messages 到这次回答为止的全部消息
@@ -47,10 +70,16 @@ export function recallConversation(id, now = Date.now()) {
  */
 export function rememberConversation(id, messages, now = Date.now()) {
 	try {
-		const kept = fit(stripImages(messages, IMAGE_GONE));
-		const others = Object.entries(readSessions()).filter(([key, entry]) => key !== id && now - entry?.t < KEEP_MS);
+		const kept = fit(messages);
+		const others = Object.entries(readSessions()).filter(([key, entry]) => key !== id && now - entry?.t < KEEP_MS && Array.isArray(entry.messages));
 		if (kept.length) others.push([id, { t: now, messages: kept }]);
-		if (Storage.setItem(KEY, Object.fromEntries(others.slice(-KEEP_SESSIONS))) === false) throw new Error("写入本地存储失败");
+		const entries = others.slice(-KEEP_SESSIONS);
+		try {
+			save(thinPhotos(entries, KEEP_PHOTO_CHARS));
+		} catch {
+			// 带着照片存不进去：只存文字，追问时至少还有文字前文
+			save(thinPhotos(entries, 0));
+		}
 		return true;
 	} catch (error) {
 		log.warn(`没能存下这段对话，追问时模型会看不到前文：${error?.message ?? error}`);

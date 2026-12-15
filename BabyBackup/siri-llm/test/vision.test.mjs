@@ -8,6 +8,7 @@ test("内置视觉智能提示词：先说图里是什么、读出文字并翻�
 	assert.match(DEFAULT_VISION_PROMPT, /先说明图里主要是什么/);
 	assert.match(DEFAULT_VISION_PROMPT, /图里有文字就读出来/);
 	assert.match(DEFAULT_VISION_PROMPT, /中文翻译/);
+	assert.match(DEFAULT_VISION_PROMPT, /接着提问/);
 	assert.match(DEFAULT_VISION_PROMPT, /不要寒暄/);
 	assert.match(DEFAULT_VISION_PROMPT, /不要使用 emoji/);
 	assert.match(DEFAULT_VISION_PROMPT, /不要编造/);

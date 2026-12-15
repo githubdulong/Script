@@ -306,3 +306,71 @@ test("callModel：连接被断开会自动重发一次；剩下的时间不够�
 	await assert.rejects(callModel(cfg, [text("ping")], { timeout: 5 }), /连不上模型服务：Read stream EOF/);
 	assert.equal(seen.length, 1);
 });
+
+const BUSY = { status: 503, headers: { "content-type": "application/json" } };
+const BUSY_BODY = JSON.stringify({ error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } });
+/** 不真等的 pause：记下每次要等多久 */
+const pauses = () => {
+	const waited = [];
+	return { waited, pause: async ms => void waited.push(ms) };
+};
+
+test("fetchWithRetry：上游回 503（太忙）就隔 1 秒重发一次，重发的请求和原来的一样；第二次成功就用第二次的响应", async t => {
+	const seen = stubHttp(t, "post", (_, callback, count) => (count === 1 ? callback(null, BUSY, BUSY_BODY) : callback(null, GOOD, '{"ok":true}')));
+	const { waited, pause } = pauses();
+	const response = await fetchWithRetry({ ...POST, body: "b" }, Date.now, pause);
+	assert.deepEqual([response.status, response.body], [200, '{"ok":true}']);
+	assert.equal(seen.length, 2);
+	assert.deepEqual(waited, [1000]);
+	assert.equal(seen[1].url, POST.url);
+	assert.equal(seen[1].body, "b");
+});
+
+test("fetchWithRetry：只有 503 才重发；别的状态码（含 429、500、502、504、529）原样交出去", async t => {
+	let status = 0;
+	const seen = stubHttp(t, "post", (_, callback) => callback(null, { status, headers: {} }, "{}"));
+	const { waited, pause } = pauses();
+	for (status of [200, 400, 401, 404, 429, 500, 502, 504, 529]) {
+		seen.length = 0;
+		assert.equal((await fetchWithRetry(POST, Date.now, pause)).status, status);
+		assert.equal(seen.length, 1, String(status));
+	}
+	assert.deepEqual(waited, []);
+});
+
+test("fetchWithRetry：重发之后还是 503，就把第二次的响应交出去，不再重发", async t => {
+	const seen = stubHttp(t, "post", (_, callback, count) => callback(null, BUSY, `{"n":${count}}`));
+	const { waited, pause } = pauses();
+	const response = await fetchWithRetry(POST, Date.now, pause);
+	assert.deepEqual([response.status, response.body], [503, '{"n":2}']);
+	assert.equal(seen.length, 2);
+	assert.deepEqual(waited, [1000]);
+});
+
+test("fetchWithRetry：503 时剩下的时间不少于 10 秒才重发，重发的超时是剩下的秒数减去等的 1 秒", async t => {
+	const seen = stubHttp(t, "post", (_, callback, count) => (count === 1 ? callback(null, BUSY, BUSY_BODY) : callback(null, GOOD, "{}")));
+	const { waited, pause } = pauses();
+	const clock = (...times) => () => times.shift();
+	await fetchWithRetry(POST, clock(0, 20_000), pause);
+	assert.deepEqual(
+		seen.map(options => options.timeout),
+		[30, 9],
+		"刚好剩 10 秒：重发",
+	);
+
+	seen.length = 0;
+	waited.length = 0;
+	const response = await fetchWithRetry(POST, clock(0, 20_001), pause);
+	assert.equal(response.status, 503);
+	assert.equal(seen.length, 1, "剩不到 10 秒：不重发");
+	assert.deepEqual(waited, []);
+});
+
+test("callModel：上游回 503 会自动重发一次（这里真等 1 秒），第二次的回答照常用", async t => {
+	const seen = stubHttp(t, "post", (_, callback, count) => (count === 1 ? callback(null, BUSY, BUSY_BODY) : callback(null, GOOD, JSON.stringify({ choices: [{ message: { content: "重试成功" } }] }))));
+	const cfg = relay({ RelayURL: "https://example.com/v1", Timeout: "30" });
+	const started = Date.now();
+	assert.equal((await callModel(cfg, [text("ping")])).text, "重试成功");
+	assert.ok(Date.now() - started >= 900, "默认真的会等");
+	assert.equal(seen.length, 2);
+});
