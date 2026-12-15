@@ -1,0 +1,176 @@
+import { ARGUMENTS } from "./arguments.mjs";
+import { ENTRY_PATH, IMAGE_HOST, OAUTH_HOST, PATTERNS, SIRI_HOST } from "./constants.mjs";
+
+const NAME = "Siri 大模型";
+const AUTHOR = "baby";
+const HOMEPAGE = "https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm";
+const ICON = "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png";
+const HOSTS = [SIRI_HOST, OAUTH_HOST, IMAGE_HOST];
+/** iOS 设置里「千问 > 反馈与申诉」打开的地址，会直接跳到设置面板（Stash 磁贴点一下就到） */
+const ENTRY_URL = `https://${OAUTH_HOST}${ENTRY_PATH}`;
+const PANEL_TIMEOUT = 30;
+
+/** 四个拦截点。body 是要读的请求体上限（字节），binary 是返回字节，timeout 单位秒，logOnly 是只要日志等级一个参数，wait 是 Quantumult X 要等请求体到齐，tag 是 Loon 里显示的名字 */
+const HOOKS = [
+	{ name: "request", pattern: PATTERNS.request, body: 4194304, timeout: 120, wait: true, tag: "Siri 对话" },
+	{ name: "account", pattern: PATTERNS.account, timeout: 30, tag: "账号名" },
+	{ name: "image", pattern: PATTERNS.image, binary: true, timeout: 30, logOnly: true, tag: "本地图片" },
+	{ name: "web", pattern: PATTERNS.web, body: 262144, timeout: 70, wait: true, tag: "设置面板" },
+];
+
+const WHAT = "把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。";
+const MODELS = "支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。";
+
+/** 脚本的地址：给了前缀就是网址，没给就是文件名（和模块放在同一个目录里用） */
+const scriptUrl = scriptBase => name => {
+	const file = `SiriLLM.${name}.js`;
+	return scriptBase ? `${scriptBase.replace(/\/+$/, "")}/${file}` : file;
+};
+
+/**
+ * 生成 Surge 模块（.sgmodule）的文本。
+ * @param {{version:string,date:string,scriptBase?:string}} options
+ *   scriptBase 为空时脚本用相对路径（模块和脚本放在 Surge 配置目录里用）；填网址前缀时脚本从网上下载。
+ * @returns {string} 模块文件内容
+ */
+export function renderModule({ version, date, scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	const argument = ARGUMENTS.map(({ name }) => `${name}="{{{${name}}}}"`).join("&");
+	const defaults = ARGUMENTS.map(({ name, value }) => `${name}:"${value}"`).join(",");
+	const descriptions = ARGUMENTS.map(({ name, desc }) => `${name}: ${desc.join("\\n")}`).join("\\n\\n");
+	const scripts = HOOKS.map(({ name, pattern, body, binary, timeout, logOnly }) => {
+		const options = ["type=http-request", `pattern=${pattern}`, ...(body ? ["requires-body=1", `max-size=${body}`] : []), ...(binary ? ["binary-body-mode=1"] : []), `timeout=${timeout}`, "engine=webview", `script-path=${at(name)}`];
+		return `SiriLLM.${name} = ${options.join(", ")}, argument=${logOnly ? 'LogLevel="{{{LogLevel}}}"' : argument}`;
+	});
+	return [
+		`#!name = ${NAME}`,
+		`#!desc = ${WHAT}\\n${MODELS}\\n密钥和模型名可以在模块参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。\\n状态看 Surge 的面板。`,
+		`#!author = ${AUTHOR}`,
+		"#!category = AI",
+		`#!date = ${date}`,
+		`#!icon = ${ICON}`,
+		`#!version = ${version}`,
+		`#!arguments = ${defaults}`,
+		`#!arguments-desc = ${descriptions}\\n`,
+		"",
+		"[Script]",
+		...scripts,
+		`SiriLLM.panel = type=generic, timeout=${PANEL_TIMEOUT}, engine=webview, script-path=${at("panel")}, argument=${argument}`,
+		"",
+		"[Panel]",
+		`SiriLLM = script-name=SiriLLM.panel, title="${NAME}", content="点面板上的刷新按钮，测试模型是否连通", style=info, update-interval=1`,
+		"",
+		"[MITM]",
+		`hostname = %APPEND% ${HOSTS.join(", ")}`,
+		"",
+	].join("\n");
+}
+
+/** Loon 的参数标题和说明里不能有英文逗号 */
+const loonText = text => text.replaceAll(",", "，");
+
+/** 说明的每一行去掉树形符号，接成一句：行尾没有标点的，下一行前面补「；」 */
+const loonNote = lines => lines.map(line => line.replace(/^\s*[├└]\s*/, "")).reduce((text, line) => text + (text && !/[。！？；]$/.test(text) ? "；" : "") + line, "");
+
+/** 一条 Loon 插件参数：只能选几个值的做成下拉（第一个是默认值），其余是输入框；标题取说明的第一行 */
+function loonArgument({ name, value, options, desc }) {
+	const control = options ? `select,${[value, ...options.filter(option => option !== value)].map(option => `"${option}"`).join(",")}` : `input,"${value}"`;
+	const note = loonNote(desc.slice(1));
+	return `${name} = ${control},tag=${loonText(desc[0])}${note ? `,desc=${loonText(note)}` : ""}`;
+}
+
+/**
+ * 生成 Loon 插件（.lpx）的文本。没有面板：Loon 没有能显示脚本内容的面板。
+ * @param {{date:string,scriptBase?:string}} options date 是 YYYY-MM-DD HH:mm:ss；scriptBase 同 renderModule
+ * @returns {string} 插件文件内容
+ */
+export function renderLoon({ date, scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	const names = ARGUMENTS.map(({ name }) => name);
+	const scripts = HOOKS.map(({ name, pattern, body, binary, timeout, logOnly, tag }) => {
+		const options = [`script-path=${at(name)}`, ...(body ? ["requires-body=true"] : []), ...(binary ? ["binary-body-mode=true"] : []), `timeout=${timeout}`, `tag=${tag}`, `argument={${logOnly ? "LogLevel" : names.join(",")}}`];
+		return `http-request ${pattern} ${options.join(", ")}`;
+	});
+	return [
+		`#!name=${NAME}`,
+		`#!desc=${WHAT}${MODELS}密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。`,
+		`#!author=${AUTHOR}`,
+		"#!tag=AI",
+		"#!system=ios",
+		"#!loon_version=3.5.1(978)",
+		`#!homepage=${HOMEPAGE}`,
+		`#!icon=${ICON}`,
+		`#!date=${date}`,
+		"",
+		"[Argument]",
+		...ARGUMENTS.map(loonArgument),
+		"",
+		"[Script]",
+		...scripts,
+		"",
+		"[MitM]",
+		`hostname = ${HOSTS.join(", ")}`,
+		"",
+	].join("\n");
+}
+
+/**
+ * 生成 Quantumult X 重写（.quanx.conf）的文本。没有参数、没有面板：设置都在网页设置面板里改。
+ * 需要请求体的用 script-analyze-echo-response（它会等请求体），其余用 script-echo-response。
+ * @param {{scriptBase?:string}} options scriptBase 同 renderModule
+ * @returns {string} 重写文件内容
+ */
+export function renderQuanX({ scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	return ["[rewrite_local]", ...HOOKS.map(({ name, pattern, wait }) => `${pattern} url ${wait ? "script-analyze-echo-response" : "script-echo-response"} ${at(name)}`), "", "[mitm]", `hostname = ${HOSTS.join(", ")}`, ""].join("\n");
+}
+
+/** YAML 的单引号字符串：里面的单引号写两个 */
+const yamlText = text => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * 生成 Stash 覆写（.stoverride）的文本。没有参数：设置在网页设置面板里改；首页磁贴显示状态，点一下打开设置面板。
+ * @param {{version:string,date:string,scriptBase?:string}} options date 只取日期；scriptBase 同 renderModule
+ * @returns {string} 覆写文件内容
+ */
+export function renderStash({ version, date, scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	const scripts = HOOKS.flatMap(({ name, pattern, body, binary, timeout }) => [
+		`    - match: ${yamlText(pattern)}`,
+		`      name: SiriLLM.${name}`,
+		"      type: request",
+		...(body ? ["      require-body: true", `      max-size: ${body}`] : []),
+		...(binary ? ["      binary-mode: true"] : []),
+		`      timeout: ${timeout}`,
+	]);
+	const providers = [...HOOKS.map(({ name }) => name), "panel"].flatMap(name => [`  SiriLLM.${name}:`, `    url: ${at(name)}`, "    interval: 86400"]);
+	return [
+		`name: ${yamlText(NAME)}`,
+		`desc: ${yamlText(`${WHAT}${MODELS}密钥和模型名在设置面板里填：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。`)}`,
+		`author: ${yamlText(AUTHOR)}`,
+		`homepage: ${yamlText(HOMEPAGE)}`,
+		`icon: ${yamlText(ICON)}`,
+		"category: 'AI'",
+		`date: ${yamlText(date.slice(0, 10))}`,
+		`version: ${yamlText(version)}`,
+		"",
+		"http:",
+		"  mitm:",
+		...HOSTS.map(host => `    - ${host}`),
+		"  script:",
+		...scripts,
+		"",
+		"tiles:",
+		"  - name: SiriLLM.panel",
+		"    interval: 600",
+		`    title: ${yamlText(NAME)}`,
+		"    content: '点一下打开设置面板'",
+		"    icon: 'waveform'",
+		"    backgroundColor: '#636366'",
+		`    url: ${yamlText(ENTRY_URL)}`,
+		"",
+		"script-providers:",
+		...providers,
+		"",
+	].join("\n");
+}

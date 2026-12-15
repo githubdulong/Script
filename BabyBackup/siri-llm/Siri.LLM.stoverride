@@ -1,0 +1,62 @@
+name: 'Siri 大模型'
+desc: '把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名在设置面板里填：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。'
+author: 'baby'
+homepage: 'https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm'
+icon: 'https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png'
+category: 'AI'
+date: '2026-12-15'
+version: '1.6.0'
+
+http:
+  mitm:
+    - prod-yabuli.qianwen.com
+    - oauth2-open.qianwen.com
+    - yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com
+  script:
+    - match: '^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/responses(?:\?.*)?$'
+      name: SiriLLM.request
+      type: request
+      require-body: true
+      max-size: 4194304
+      timeout: 120
+    - match: '^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$'
+      name: SiriLLM.account
+      type: request
+      timeout: 30
+    - match: '^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$'
+      name: SiriLLM.image
+      type: request
+      binary-mode: true
+      timeout: 30
+    - match: '^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$'
+      name: SiriLLM.web
+      type: request
+      require-body: true
+      max-size: 262144
+      timeout: 70
+
+tiles:
+  - name: SiriLLM.panel
+    interval: 600
+    title: 'Siri 大模型'
+    content: '点一下打开设置面板'
+    icon: 'waveform'
+    backgroundColor: '#636366'
+    url: 'https://oauth2-open.qianwen.com/gateway/oauth/banned'
+
+script-providers:
+  SiriLLM.request:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.request.js
+    interval: 86400
+  SiriLLM.account:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.account.js
+    interval: 86400
+  SiriLLM.image:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.image.js
+    interval: 86400
+  SiriLLM.web:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.web.js
+    interval: 86400
+  SiriLLM.panel:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.panel.js
+    interval: 86400

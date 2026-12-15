@@ -1,0 +1,49 @@
+#!name=Siri 大模型
+#!desc=把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
+#!author=baby
+#!tag=AI
+#!system=ios
+#!loon_version=3.5.1(978)
+#!homepage=https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
+#!icon=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png
+#!date=2026-12-15 17:37:46
+
+[Argument]
+Provider = select,"grok","claude","openai","gemini","deepseek","relay",tag=[对话] 现在用哪一家,desc=grok: Grok（xAI）；claude: Claude（Anthropic）；openai: GPT（OpenAI）；gemini: Gemini（Google）；deepseek: DeepSeek；relay: 普通中转（OpenAI 兼容）；想换一家，只改这一项。
+GrokKey = input,"",tag=[Grok] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+GrokModel = input,"grok-4",tag=[Grok] 模型名称,desc=改成你的账号能用的模型。
+ClaudeKey = input,"",tag=[Claude] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+ClaudeModel = input,"claude-sonnet-5-5",tag=[Claude] 模型名称,desc=改成你的账号能用的模型。
+OpenAIKey = input,"",tag=[GPT] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+OpenAIModel = input,"gpt-5",tag=[GPT] 模型名称,desc=改成你的账号能用的模型。
+GeminiKey = input,"",tag=[Gemini] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+GeminiModel = input,"gemini-2.5-flash",tag=[Gemini] 模型名称,desc=改成你的账号能用的模型。
+DeepSeekKey = input,"",tag=[DeepSeek] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+DeepSeekModel = input,"deepseek-chat",tag=[DeepSeek] 模型名称,desc=改成你的账号能用的模型。
+RelayURL = input,"",tag=[中转] 地址,desc=写到 /v1 为止，例如 https://example.com/v1。只写域名时会自动补上 /v1。
+RelayKey = input,"",tag=[中转] 密钥,desc=自己搭的中转不需要密钥时可以留空。
+RelayModel = input,"",tag=[中转] 模型名称,desc=按中转给的名称填写，必填。
+RelayFormat = select,"openai","anthropic",tag=[中转] 接口格式,desc=openai: OpenAI 格式（绝大多数中转）；anthropic: Claude 格式；不确定就保持 openai。
+ImageProvider = input,"",tag=[画图] 用哪一家画图,desc=grok；openai；gemini；relay: 用上面中转的地址和密钥；留空表示不画图。密钥用上面对应那一家的。对话模型需要支持工具调用。
+ImageModel = input,"",tag=[画图] 模型名称,desc=留空用默认。用 relay 画图时必填。
+SystemPrompt = input,"",tag=[通用] 系统提示词,desc=留空用内置的。里面不要出现英文双引号。
+ComposePrompt = input,"",tag=[创作] 系统提示词,desc=写作工具里的「撰写」用。留空用内置的。里面不要出现英文双引号。输出格式的要求（正文加三条修改建议）会自动附在后面，不用写。
+VisionPrompt = input,"",tag=[视觉智能] 系统提示词,desc=相机识图用。留空用内置的。里面不要出现英文双引号。
+MaxTokens = input,"",tag=[通用] 回答最多多少 token,desc=留空由服务商决定（Claude 默认 4096）。
+Timeout = input,"60",tag=[通用] 最多等多少秒,desc=要等模型写完才会显示，画图更慢。范围 10 到 110，默认 60。
+Policy = input,"",tag=[通用] 请求模型时走哪个策略,desc=留空按你的规则自动选。连不上时，填你的代理策略组名称。
+AccountText = input,"{model} · {balance}",tag=[设置页] 账号名处显示的文字,desc=可以用：{provider} 服务商、{model} 模型名、{balance} 余额。用「 · 」隔开成几段，哪一段的内容是空的，这一段就不显示。目前只有 DeepSeek 能查余额。
+EnableChat = select,"1","0",tag=[接管] Siri 对话,desc=1: 用你的模型回答（默认）；0: 原样交给千问
+EnableCompose = select,"1","0",tag=[接管] 写作工具里的「撰写」,desc=1: 用你的模型来写（默认）；0: 原样交给千问
+EnableVision = select,"1","0",tag=[接管] 视觉智能（相机识图）,desc=1: 用你的模型识图（默认），模型必须能识图；0: 原样交给千问
+EnableAccount = select,"1","0",tag=[接管] 设置页里的账号名,desc=1: 显示「模型名 · 余额」（默认）；0: 显示千问原来的账号
+LogLevel = select,"WARN","OFF","ERROR","INFO","DEBUG","ALL",tag=[调试] 日志等级,desc=OFF: 关闭；ERROR: 只记录错误；WARN: 警告及以上（默认）；INFO: 信息及以上；DEBUG: 调试；ALL: 全部
+
+[Script]
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/responses(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.request.js, requires-body=true, timeout=120, tag=Siri 对话, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+http-request ^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.account.js, timeout=30, tag=账号名, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+http-request ^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.image.js, binary-body-mode=true, timeout=30, tag=本地图片, argument={LogLevel}
+http-request ^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$ script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.web.js, requires-body=true, timeout=70, tag=设置面板, argument={Provider,GrokKey,GrokModel,ClaudeKey,ClaudeModel,OpenAIKey,OpenAIModel,GeminiKey,GeminiModel,DeepSeekKey,DeepSeekModel,RelayURL,RelayKey,RelayModel,RelayFormat,ImageProvider,ImageModel,SystemPrompt,ComposePrompt,VisionPrompt,MaxTokens,Timeout,Policy,AccountText,EnableChat,EnableCompose,EnableVision,EnableAccount,LogLevel}
+
+[MitM]
+hostname = prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com
