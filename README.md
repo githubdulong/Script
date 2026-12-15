@@ -1,13 +1,11 @@
 <div align="center">
-  <img src="Images/header.png" width="100%" alt="MuTu Script header" />
-</div>
 
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=190&section=header&text=MuTu%20Script&fontSize=50&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=QuantumultX%20%C2%B7%20Surge%20%C2%B7%20Loon%20%C2%B7%20Scriptable&descAlignY=58&descSize=15" width="100%" alt="MuTu Script header" />
 
-<div align="center">
-  <img src="https://img.shields.io/github/stars/githubdulong/Script?style=for-the-badge&logo=github&color=3b82f6" alt="Stars" />
-  <img src="https://img.shields.io/github/forks/githubdulong/Script?style=for-the-badge&logo=github&color=8b5cf6" alt="Forks" />
-  <img src="https://img.shields.io/github/last-commit/githubdulong/Script?style=for-the-badge&logo=git&color=22c55e" alt="Last commit" />
+<img src="https://img.shields.io/github/stars/githubdulong/Script?style=for-the-badge&logo=github&color=3b82f6" alt="Stars" />
+<img src="https://img.shields.io/github/forks/githubdulong/Script?style=for-the-badge&logo=github&color=8b5cf6" alt="Forks" />
+<img src="https://img.shields.io/github/last-commit/githubdulong/Script?style=for-the-badge&logo=git&color=22c55e" alt="Last commit" />
+
 </div>
 
 ## ✨ 项目简介
