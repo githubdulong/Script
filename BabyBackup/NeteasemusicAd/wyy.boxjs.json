@@ -1,0 +1,352 @@
+{
+  "id": "wyy.boxjs",
+  "name": "网易云音乐",
+  "author": "@ios151",
+  "icon": "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png",
+  "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/NeteasemusicAd",
+  "apps": [
+    {
+      "id": "WYY_BOTTOM_TAB",
+      "name": "底部 Tab",
+      "keys": [
+        "wyy_FX",
+        "wyy_MY",
+        "wyy_DT",
+        "wyy_GZ",
+        "wyy_SOU",
+        "wyy_SY_NAME",
+        "wyy_WD_NAME",
+        "wyy_MY_NAME",
+        "wyy_DT_NAME",
+        "wyy_FX_NAME"
+      ],
+      "settings": [
+        {
+          "id": "wyy_FX",
+          "name": "发现",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "显示" },
+            { "key": "1", "label": "隐藏" }
+          ]
+        },
+        {
+          "id": "wyy_MY",
+          "name": "漫游",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "显示" },
+            { "key": "1", "label": "隐藏" }
+          ]
+        },
+        {
+          "id": "wyy_DT",
+          "name": "笔记",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "显示" },
+            { "key": "1", "label": "隐藏" }
+          ]
+        },
+        {
+          "id": "wyy_GZ",
+          "name": "关注",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "显示" },
+            { "key": "1", "label": "隐藏" }
+          ]
+        },
+        {
+          "id": "wyy_SOU",
+          "name": "搜索",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "显示" },
+            { "key": "1", "label": "隐藏" }
+          ]
+        },
+        {
+          "id": "wyy_SY_NAME",
+          "name": "首页自定义名称",
+          "val": "",
+          "type": "text",
+          "desc": "留空保持原名"
+        },
+        {
+          "id": "wyy_WD_NAME",
+          "name": "我的自定义名称",
+          "val": "",
+          "type": "text",
+          "desc": "留空保持原名"
+        },
+        {
+          "id": "wyy_MY_NAME",
+          "name": "漫游自定义名称",
+          "val": "",
+          "type": "text",
+          "desc": "留空保持原名"
+        },
+        {
+          "id": "wyy_DT_NAME",
+          "name": "笔记自定义名称",
+          "val": "",
+          "type": "text",
+          "desc": "留空保持原名"
+        },
+        {
+          "id": "wyy_FX_NAME",
+          "name": "发现自定义名称",
+          "val": "",
+          "type": "text",
+          "desc": "留空保持原名"
+        }
+      ],
+      "author": "@ios151",
+      "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/NeteasemusicAd",
+      "icons": [
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png",
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png"
+      ]
+    },
+    {
+      "id": "WYY_TOP_TAB",
+      "name": "顶部 Tab",
+      "keys": [
+        "wyy_XD",
+        "wyy_YY",
+        "wyy_BK",
+        "wyy_TS",
+        "wyy_HDTAB"
+      ],
+      "settings": [
+        {
+          "id": "wyy_XD",
+          "name": "心动",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_YY",
+          "name": "音乐",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_BK",
+          "name": "播客",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_TS",
+          "name": "听书",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_HDTAB",
+          "name": "活动 Tab (周年等运营位)",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        }
+      ],
+      "author": "@ios151",
+      "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/NeteasemusicAd",
+      "icons": [
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png",
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png"
+      ]
+    },
+    {
+      "id": "WYY_HOME_CARDS",
+      "name": "首页卡片",
+      "keys": [
+        "wyy_PRGG",
+        "wyy_PRDRD",
+        "wyy_PRSCVPT",
+        "wyy_PRST",
+        "wyy_HMPR",
+        "wyy_PRRR",
+        "wyy_PRRK",
+        "wyy_PRMST",
+        "wyy_PRCN",
+        "wyy_PRPRS",
+        "wyy_PRRSS"
+      ],
+      "settings": [
+        {
+          "id": "wyy_PRGG",
+          "name": "问候语",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRDRD",
+          "name": "每日推荐",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRSCVPT",
+          "name": "推荐歌单",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRST",
+          "name": "最近常听",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_HMPR",
+          "name": "音乐合伙人",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRRR",
+          "name": "雷达歌单",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRRK",
+          "name": "排行榜",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRMST",
+          "name": "推荐专属歌单",
+          "val": "0",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRCN",
+          "name": "你的专属歌单",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRPRS",
+          "name": "私房推荐歌曲",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        },
+        {
+          "id": "wyy_PRRSS",
+          "name": "红心相似歌曲",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            { "key": "0", "label": "隐藏" },
+            { "key": "1", "label": "显示" }
+          ]
+        }
+      ],
+      "author": "@ios151",
+      "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/NeteasemusicAd",
+      "icons": [
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png",
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png"
+      ]
+    },
+    {
+      "id": "WYY_DEBUG",
+      "name": "调试",
+      "keys": [
+        "wyy_LogLevel"
+      ],
+      "settings": [
+        {
+          "id": "wyy_LogLevel",
+          "name": "日志级别",
+          "val": "info",
+          "type": "selects",
+          "items": [
+            { "key": "off",   "label": "关闭" },
+            { "key": "error", "label": "ERROR" },
+            { "key": "warn",  "label": "WARN" },
+            { "key": "info",  "label": "INFO (默认)" },
+            { "key": "debug", "label": "DEBUG (排错)" },
+            { "key": "all",   "label": "ALL" }
+          ],
+          "desc": "排错时切到 DEBUG 可看到 Settings/handler 内部日志"
+        }
+      ],
+      "author": "@ios151",
+      "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/NeteasemusicAd",
+      "icons": [
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png",
+        "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/netease.png"
+      ]
+    }
+  ]
+}

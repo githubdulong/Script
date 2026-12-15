@@ -1,0 +1,25 @@
+{
+  "name": "mgtv-ad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "芒果TV去广告 - 跨平台响应重写脚本 (Surge/QuanX/Loon/Stash)",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c && node -e \"require('fs').copyFileSync('dist/mgtvad.js','mgtvad.js')\"",
+    "build:dev": "rollup -c --configDev",
+    "build:watch": "rollup -c -w",
+    "pretest": "npm run build",
+    "test": "node test/selftest.js && node test/dist.js && node test/configs.js",
+    "serve": "node serve.js"
+  },
+  "dependencies": {
+    "@nsnanocat/util": "^2.6.11"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.8",
+    "@rollup/plugin-json": "^6.1.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-terser": "^0.4.4",
+    "rollup": "^4.60.1"
+  }
+}

@@ -1,0 +1,45 @@
+#!name= 芒果净化
+#!desc= 芒果TV全面净化(自定义)去广告@Yu9191
+#!system= ios
+#!category= 芒果TV
+#!arguments= 开屏广告:1,页面广告:1,播放器广告:1,广告开关配置:1,频道与片库广告位:1,运营弹窗:1,下拉二楼:1,会员推广入口:1,我的页横幅与游戏记录:1,AI玩空间热门作品:1,AI悬浮助手:1,底部周边标签:1,播放页周边大放送:1,首页芒果卡挂件:1,设置入口:1
+#!arguments-desc= 1=去除 / 隐藏, 0=保留 (设置入口: 1=在我的页显示「去广告设置」)
+#!date= 2026-11-29
+#!icon= https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/mgtv.png
+
+[Script]
+开屏广告 = type=http-response,pattern=^https?:\/\/mobile\.da\.mgtv\.com\/(json\/app\/bdboot|creative\/list),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=BOOT={{{开屏广告}}}
+页面广告 = type=http-response,pattern=^https?:\/\/mobile\.da\.mgtv\.com\/(m\/(page|bdpage)|app\/el|channel\/rprain),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=PAGE={{{页面广告}}}
+播放广告 = type=http-response,pattern=^https?:\/\/mobile\.da\.mgtv\.com\/app\/(player|barrage|progress),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=PLAYER={{{播放器广告}}}
+广告配置 = type=http-response,pattern=^https?:\/\/mobile\.api\.mgtv\.com\/mobile\/(getConfig|config),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=CONFIG={{{广告开关配置}}}&AGENT={{{AI悬浮助手}}}&SHOPTAB={{{底部周边标签}}}
+广告位置 = type=http-response,pattern=^https?:\/\/(dc2?\.bz\.mgtv\.com\/dynamic\/v1\/channel\/ads|pianku\.api\.mgtv\.com\/rider\/list\/mobile\/),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=CHANNEL={{{频道与片库广告位}}}
+运营弹窗 = type=http-response,pattern=^https?:\/\/layer\.bz\.mgtv\.com\/layer\/conf,requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=LAYER={{{运营弹窗}}}
+下拉二楼 = type=http-response,pattern=^https?:\/\/(floor\.bz\.mgtv\.com\/floor\/detail|damang\.api\.mgtv\.com\/drop\/down\/second\/floor),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=FLOOR={{{下拉二楼}}}
+会员入口 = type=http-response,pattern=^https?:\/\/vip\.bz\.mgtv\.com\/client\/dynamic_entry,requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=VIPENTRY={{{会员推广入口}}}
+首页挂件 = type=http-response,pattern=^https?:\/\/hb-boom\.api\.mgtv\.com\/release\/pullReleaseInfo,requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=PENDANT={{{首页芒果卡挂件}}}
+我的页面 = type=http-response,pattern=^https?:\/\/me\.bz\.mgtv\.com\/v4\/module\/list,requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=MEBANNER={{{我的页横幅与游戏记录}}}&ENTRY={{{设置入口}}}
+智能空间 = type=http-response,pattern=^https?:\/\/hb-airender\.api\.mgtv\.com\/api\/v1\/ai-app\/vod\/(apps|participants),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=AIPLAY={{{AI玩空间热门作品}}}
+周边放送 = type=http-response,pattern=^https?:\/\/(mobile-thor\.api\.mgtv\.com\/v1\/vod\/info|recom\.api\.mgtv\.com\/xyt\/banner),requires-body=1,max-size=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=SHOPMOD={{{播放页周边大放送}}}
+净化设置 = type=http-request,pattern=^https?:\/\/mobile\.api\.mgtv\.com\/mgtv-ad-settings,requires-body=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js, argument=BOOT={{{开屏广告}}}&PAGE={{{页面广告}}}&PLAYER={{{播放器广告}}}&CONFIG={{{广告开关配置}}}&CHANNEL={{{频道与片库广告位}}}&LAYER={{{运营弹窗}}}&FLOOR={{{下拉二楼}}}&VIPENTRY={{{会员推广入口}}}&MEBANNER={{{我的页横幅与游戏记录}}}&AIPLAY={{{AI玩空间热门作品}}}&AGENT={{{AI悬浮助手}}}&SHOPTAB={{{底部周边标签}}}&SHOPMOD={{{播放页周边大放送}}}&PENDANT={{{首页芒果卡挂件}}}&ENTRY={{{设置入口}}}
+播放凭证 = type=http-request,pattern=^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source,requires-body=0,timeout=20,script-path=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js
+
+[Rule]
+DOMAIN,ys.da.mgtv.com,REJECT-NO-DROP
+DOMAIN,py.da.mgtv.com,REJECT-NO-DROP
+DOMAIN,d.da.mgtv.com,REJECT-NO-DROP
+DOMAIN,img.da.mgtv.com,REJECT-NO-DROP
+DOMAIN,video.da.mgtv.com,REJECT-NO-DROP
+DOMAIN,x.da.hunantv.com,REJECT-NO-DROP
+DOMAIN,y.da.hunantv.com,REJECT-NO-DROP
+DOMAIN,hunantv-mipdx.cn.miaozhen.com,REJECT-NO-DROP
+DOMAIN,hunantv.m.cn.miaozhen.com,REJECT-NO-DROP
+DOMAIN,nexoras.datads.cn,REJECT-NO-DROP
+DOMAIN,nexorax.datads.cn,REJECT-NO-DROP
+DOMAIN,dsp-tos.mongac.com,REJECT-NO-DROP
+DOMAIN,v2.reachmax.cn,REJECT-NO-DROP
+DOMAIN,pmg.in-neo.cn,REJECT-NO-DROP
+DOMAIN,p66-ad.adkwai.com,REJECT-NO-DROP
+DOMAIN,p3-lm.adkwai.com,REJECT-NO-DROP
+
+[MITM]
+hostname = %APPEND% mobile.da.mgtv.com, mobile.api.mgtv.com, dc.bz.mgtv.com, dc2.bz.mgtv.com, pianku.api.mgtv.com, layer.bz.mgtv.com, floor.bz.mgtv.com, damang.api.mgtv.com, vip.bz.mgtv.com, me.bz.mgtv.com, hb-airender.api.mgtv.com, mobile-thor.api.mgtv.com, recom.api.mgtv.com, hb-boom.api.mgtv.com, mobile-stream.api.mgtv.com

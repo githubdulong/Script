@@ -1,0 +1,334 @@
+{
+  "id": "mgtv.boxjs",
+  "name": "芒果TV",
+  "author": "@Yu9191",
+  "icon": "https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/mgtv.png",
+  "repo": "https://github.com/githubdulong/Script/tree/master/BabyBackup/MgtvAd",
+  "apps": [
+    {
+      "id": "MGTV_AD",
+      "name": "芒果TV去广告",
+      "keys": [
+        "mgtv_TICKET",
+        "mgtv_BOOT",
+        "mgtv_PAGE",
+        "mgtv_PLAYER",
+        "mgtv_CONFIG",
+        "mgtv_CHANNEL",
+        "mgtv_LAYER",
+        "mgtv_FLOOR",
+        "mgtv_VIPENTRY",
+        "mgtv_MEBANNER",
+        "mgtv_AIPLAY",
+        "mgtv_AGENT",
+        "mgtv_ENTRY",
+        "mgtv_SHOPTAB",
+        "mgtv_SHOPMOD",
+        "mgtv_PENDANT"
+      ],
+      "settings": [
+        {
+          "id": "mgtv_TICKET",
+          "name": "ticket 覆盖",
+          "val": "",
+          "type": "text",
+          "desc": "填写账号 ticket（32 位十六进制），替换 video/source 请求里的 ticket 参数；留空不替换"
+        },
+        {
+          "id": "mgtv_BOOT",
+          "name": "开屏广告",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "同时清空广告素材预加载列表"
+        },
+        {
+          "id": "mgtv_PAGE",
+          "name": "页面广告",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "首页 / 各频道 / 我的页的横幅、信息流广告"
+        },
+        {
+          "id": "mgtv_PLAYER",
+          "name": "播放器广告",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "前贴片、中插、暂停、弹幕、进度条广告"
+        },
+        {
+          "id": "mgtv_CONFIG",
+          "name": "服务端广告开关",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "关闭"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "把相关广告、进度条广告、播放页盒子广告、广告 SDK 的下发开关改成关"
+        },
+        {
+          "id": "mgtv_CHANNEL",
+          "name": "频道与片库广告位",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ]
+        },
+        {
+          "id": "mgtv_LAYER",
+          "name": "运营弹窗",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ]
+        },
+        {
+          "id": "mgtv_FLOOR",
+          "name": "下拉二楼",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ]
+        },
+        {
+          "id": "mgtv_VIPENTRY",
+          "name": "会员推广入口",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "播放页「开通 VIP」条等；想保留收银台入口就选「保留」"
+        },
+        {
+          "id": "mgtv_MEBANNER",
+          "name": "我的页横幅与游戏记录",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "我的页「banner 列表区」"
+        },
+        {
+          "id": "mgtv_AIPLAY",
+          "name": "AI 玩空间与热门作品",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "播放页的「AI玩空间」入口和「热门作品」"
+        },
+        {
+          "id": "mgtv_AGENT",
+          "name": "AI 悬浮助手",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "关掉服务端下发的悬浮机器人开关"
+        },
+        {
+          "id": "mgtv_ENTRY",
+          "name": "设置入口",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "显示"
+            },
+            {
+              "key": "0",
+              "label": "隐藏"
+            }
+          ],
+          "desc": "我的页「去广告设置」入口；页面里的开关与这里共用"
+        },
+        {
+          "id": "mgtv_SHOPTAB",
+          "name": "底部「周边」标签",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "隐藏"
+            },
+            {
+              "key": "0",
+              "label": "显示"
+            }
+          ],
+          "desc": "隐藏底部导航里的「周边」（小芒电商）"
+        },
+        {
+          "id": "mgtv_SHOPMOD",
+          "name": "播放页「周边大放送」",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "播放页里的「周边大放送」模块"
+        },
+        {
+          "id": "mgtv_PENDANT",
+          "name": "首页「芒果卡」挂件",
+          "val": "1",
+          "type": "selects",
+          "items": [
+            {
+              "key": "1",
+              "label": "去除"
+            },
+            {
+              "key": "0",
+              "label": "保留"
+            }
+          ],
+          "desc": "首页左下角的「芒果卡」悬浮挂件（功能投放）"
+        }
+      ]
+    },
+    {
+      "id": "MGTV_DEBUG",
+      "name": "调试",
+      "keys": [
+        "mgtv_LogLevel"
+      ],
+      "settings": [
+        {
+          "id": "mgtv_LogLevel",
+          "name": "日志级别",
+          "val": "info",
+          "type": "selects",
+          "items": [
+            {
+              "key": "off",
+              "label": "关闭"
+            },
+            {
+              "key": "error",
+              "label": "ERROR"
+            },
+            {
+              "key": "warn",
+              "label": "WARN"
+            },
+            {
+              "key": "info",
+              "label": "INFO (默认)"
+            },
+            {
+              "key": "debug",
+              "label": "DEBUG (排错)"
+            },
+            {
+              "key": "all",
+              "label": "ALL"
+            }
+          ],
+          "desc": "排错时切到 DEBUG 可看到每条命中 / 放行的记录"
+        }
+      ]
+    }
+  ]
+}

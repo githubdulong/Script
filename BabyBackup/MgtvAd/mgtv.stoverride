@@ -1,0 +1,142 @@
+name: '芒果净化'
+desc: '详情看芒果TV「我的」页面最下面「去广告设置」'
+author: 'Yu9191[https://github.com/Yu9191]'
+homepage: 'https://github.com/githubdulong/Script/tree/master/BabyBackup/MgtvAd'
+icon: 'https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/mgtv.png'
+category: '芒果TV'
+date: '2026-11-29'
+
+rules:
+  - DOMAIN,ys.da.mgtv.com,REJECT
+  - DOMAIN,py.da.mgtv.com,REJECT
+  - DOMAIN,d.da.mgtv.com,REJECT
+  - DOMAIN,img.da.mgtv.com,REJECT
+  - DOMAIN,video.da.mgtv.com,REJECT
+  - DOMAIN,x.da.hunantv.com,REJECT
+  - DOMAIN,y.da.hunantv.com,REJECT
+  - DOMAIN,hunantv-mipdx.cn.miaozhen.com,REJECT
+  - DOMAIN,hunantv.m.cn.miaozhen.com,REJECT
+  - DOMAIN,nexoras.datads.cn,REJECT
+  - DOMAIN,nexorax.datads.cn,REJECT
+  - DOMAIN,dsp-tos.mongac.com,REJECT
+  - DOMAIN,v2.reachmax.cn,REJECT
+  - DOMAIN,pmg.in-neo.cn,REJECT
+  - DOMAIN,p66-ad.adkwai.com,REJECT
+  - DOMAIN,p3-lm.adkwai.com,REJECT
+
+http:
+  mitm:
+    - mobile.da.mgtv.com
+    - mobile.api.mgtv.com
+    - dc.bz.mgtv.com
+    - dc2.bz.mgtv.com
+    - pianku.api.mgtv.com
+    - layer.bz.mgtv.com
+    - floor.bz.mgtv.com
+    - damang.api.mgtv.com
+    - vip.bz.mgtv.com
+    - me.bz.mgtv.com
+    - hb-airender.api.mgtv.com
+    - mobile-thor.api.mgtv.com
+    - recom.api.mgtv.com
+    - hb-boom.api.mgtv.com
+    - mobile-stream.api.mgtv.com
+  script:
+    - match: '^https?:\/\/mobile\.da\.mgtv\.com\/(json\/app\/bdboot|creative\/list)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'BOOT=1'
+    - match: '^https?:\/\/mobile\.da\.mgtv\.com\/(m\/(page|bdpage)|app\/el|channel\/rprain)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'PAGE=1'
+    - match: '^https?:\/\/mobile\.da\.mgtv\.com\/app\/(player|barrage|progress)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'PLAYER=1'
+    - match: '^https?:\/\/mobile\.api\.mgtv\.com\/mobile\/(getConfig|config)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'CONFIG=1&AGENT=1&SHOPTAB=1'
+    - match: '^https?:\/\/(dc2?\.bz\.mgtv\.com\/dynamic\/v1\/channel\/ads|pianku\.api\.mgtv\.com\/rider\/list\/mobile\/)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'CHANNEL=1'
+    - match: '^https?:\/\/layer\.bz\.mgtv\.com\/layer\/conf'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'LAYER=1'
+    - match: '^https?:\/\/(floor\.bz\.mgtv\.com\/floor\/detail|damang\.api\.mgtv\.com\/drop\/down\/second\/floor)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'FLOOR=1'
+    - match: '^https?:\/\/vip\.bz\.mgtv\.com\/client\/dynamic_entry'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'VIPENTRY=1'
+    - match: '^https?:\/\/hb-boom\.api\.mgtv\.com\/release\/pullReleaseInfo'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'PENDANT=1'
+    - match: '^https?:\/\/me\.bz\.mgtv\.com\/v4\/module\/list'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'MEBANNER=1&ENTRY=1'
+    - match: '^https?:\/\/hb-airender\.api\.mgtv\.com\/api\/v1\/ai-app\/vod\/(apps|participants)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'AIPLAY=1'
+    - match: '^https?:\/\/(mobile-thor\.api\.mgtv\.com\/v1\/vod\/info|recom\.api\.mgtv\.com\/xyt\/banner)'
+      name: 芒果TV去广告
+      type: response
+      require-body: true
+      max-size: 10485760
+      timeout: 20
+      argument: 'SHOPMOD=1'
+    - match: '^https?:\/\/mobile\.api\.mgtv\.com\/mgtv-ad-settings'
+      name: 芒果TV去广告
+      type: request
+      timeout: 20
+      argument: 'BOOT=1&PAGE=1&PLAYER=1&CONFIG=1&CHANNEL=1&LAYER=1&FLOOR=1&VIPENTRY=1&MEBANNER=1&AIPLAY=1&AGENT=1&SHOPTAB=1&SHOPMOD=1&PENDANT=1&ENTRY=1'
+    - match: '^https?:\/\/mobile-stream\.api\.mgtv\.com\/v1\/video\/source'
+      name: 芒果TV去广告
+      type: request
+      timeout: 20
+
+script-providers:
+  芒果TV去广告:
+    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/mgtvad.js
+    interval: 86400
