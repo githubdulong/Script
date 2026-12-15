@@ -53,10 +53,11 @@ test("resolveConfig：自定义服务商没配好或已经删掉，给出原因�
 	assert.equal(resolveConfig({ Provider: "custom:" }).error, `Provider 填得不对（custom:）。可以填：grok、claude、openai、gemini、deepseek、relay`, "编号不合规矩，当作填错了");
 });
 
-test("resolveConfig：内置服务商的配置里多了 thirdParty（只有中转是 true），没有自定义服务商才有的 userAgent、headers、body", () => {
+test("resolveConfig：内置服务商的配置里多了 thirdParty（只有中转是 true），没有自定义服务商才有的 userAgent、headers、apiVersion；body 只有预设带参数的才有", () => {
 	const grok = resolveConfig({ GrokKey: "k" });
 	assert.equal(grok.thirdParty, false);
-	for (const field of ["userAgent", "headers", "body", "apiVersion"]) assert.equal(field in grok, false, field);
+	for (const field of ["userAgent", "headers", "apiVersion"]) assert.equal(field in grok, false, field);
+	assert.equal("body" in resolveConfig({ Provider: "claude", ClaudeKey: "k" }), false);
 	assert.equal(resolveConfig({ Provider: "relay", RelayURL: "https://r.test", RelayModel: "m" }).thirdParty, true);
 });
 
@@ -75,6 +76,16 @@ test("resolveImageConfig：自定义服务商也能画图（OpenAI 兼容或 Res
 	assert.equal(request.headers["X-A"], "1");
 	assert.equal(request.headers.Authorization, "Bearer own", "额外请求头里写的认证头优先");
 	assert.equal(buildImageRequest(resolveImageConfig({ ImageProvider: "grok", GrokKey: "k" }), "x").headers["User-Agent"], USER_AGENT);
+});
+
+test("resolveImageConfig：自定义服务商指到 Google 时画图走原生 :generateContent，Imagen 模型直接说明已下线", () => {
+	const URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+	const image = resolveImageConfig({ ImageProvider: `custom:${ID}`, ImageModel: "gemini-nano-banana-3", ...draft({ URL, Key: "AIza-1" }) });
+	assert.equal(image.ok, true);
+	const request = buildImageRequest(image, "一只猫");
+	assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
+	assert.equal(request.headers["x-goog-api-key"], "AIza-1");
+	assert.match(resolveImageConfig({ ImageProvider: `custom:${ID}`, ImageModel: "imagen-4.0-generate-001", ...draft({ URL, Key: "AIza-1" }) }).error, /Imagen 系列已经从 Gemini API 下线，请把绘图模型（ImageModel）改成 gemini-nano-banana-3。/);
 });
 
 test("resolveImageConfig：Claude 格式和 Azure 的不能画图；没填 ImageModel、地址、已经删掉的都说明原因", () => {

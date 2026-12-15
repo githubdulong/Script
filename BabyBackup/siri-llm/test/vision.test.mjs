@@ -15,11 +15,11 @@ test("内置视觉智能提示词：先说图里是什么、读出文字并翻�
 });
 
 test("noVisionText：说明当前模型不能识图、给出两条出路（换模型 / 关掉视觉智能）", () => {
-	const text = noVisionText({ label: "DeepSeek", model: "deepseek-chat" });
+	const text = noVisionText({ label: "DeepSeek", model: "deepseek-v4-pro" });
 	assert.deepEqual(text.split("\n"), [
 		"当前的模型不能识图",
-		"服务商：DeepSeek · deepseek-chat",
-		"视觉智能需要能识图的模型，Grok、Claude、GPT、Gemini 都可以。",
+		"服务商：DeepSeek · deepseek-v4-pro",
+		"视觉智能需要能识图的模型，Grok、Claude、GPT、Gemini 和 DeepSeek 的 deepseek-flash 都可以。",
 		"也可以在设置面板的「接管」里关掉「视觉智能」，让它交给千问。",
 	]);
 });

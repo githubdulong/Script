@@ -38,7 +38,7 @@ test("state：值来自模块参数，密钥只给「有没有填」和遮住的
 	assert.equal(view.values.Provider, "deepseek");
 	assert.equal(view.values.ImageProvider, "grok");
 	assert.equal(view.values.Timeout, "45");
-	assert.equal(view.values.DeepSeekModel, "deepseek-chat", "模块参数没给的项显示默认值");
+	assert.equal(view.values.DeepSeekModel, "deepseek-flash", "模块参数没给的项显示默认值");
 	assert.deepEqual(view.secrets.DeepSeekKey, { hint: "sk-d…cdef" });
 	assert.deepEqual(view.secrets.GrokKey, { hint: "" });
 	assert.equal(view.secrets.ClaudeKey, null);
@@ -60,7 +60,7 @@ test("state：服务商清单包含每家的默认模型、能不能画图、能
 		["grok", "claude", "openai", "gemini", "deepseek", "relay"],
 	);
 	const by = id => providers.find(item => item.id === id);
-	assert.deepEqual(by("grok"), { id: "grok", label: "Grok", arg: "Grok", model: "grok-4", relay: false, balance: false, image: { model: "grok-2-image" } });
+	assert.deepEqual(by("grok"), { id: "grok", label: "Grok", arg: "Grok", model: "grok-4.7", relay: false, balance: false, image: { model: "grok-imagine-image-2.0" } });
 	assert.equal(by("deepseek").balance, true);
 	assert.equal(by("deepseek").image, null);
 	assert.equal(by("claude").image, null);
@@ -109,7 +109,7 @@ test("state：绘图配置的问题单独说明，不受对话配置是否完整
 
 	fresh({ Provider: "grok", GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" });
 	view = await api("state");
-	assert.deepEqual(view.config.image, { ok: true, label: "Grok", model: "grok-2-image" });
+	assert.deepEqual(view.config.image, { ok: true, label: "Grok", model: "grok-imagine-image-2.0" });
 
 	fresh({ Provider: "grok", GrokKey: "xai-abcdefghijkl" });
 	assert.equal((await api("state")).config.image, null);
@@ -385,11 +385,11 @@ test("balance：重新查余额（忽略缓存）并给出新的账号名；不�
 	fresh({ Provider: "deepseek", DeepSeekKey: "sk-ds-1234567890abcdef" });
 	surge.route = url => url.replace("https://api.deepseek.com", up.url);
 
-	assert.deepEqual(await api("balance"), { ok: true, balance: "¥88.80", accountName: "deepseek-chat · ¥88.80" });
+	assert.deepEqual(await api("balance"), { ok: true, balance: "¥88.80", accountName: "deepseek-flash · ¥88.80" });
 	assert.equal((await api("state")).status.balance, "¥88.80", "state 只读缓存，不发请求");
 	assert.equal(up.requests.length, 1);
 	amount = "66.00";
-	assert.deepEqual(await api("balance"), { ok: true, balance: "¥66.00", accountName: "deepseek-chat · ¥66.00" });
+	assert.deepEqual(await api("balance"), { ok: true, balance: "¥66.00", accountName: "deepseek-flash · ¥66.00" });
 	assert.equal(up.requests.length, 2, "每次都重新查");
 	surge.route = url => url;
 
@@ -497,7 +497,7 @@ test("state：接管项清单（名字、说明、识别依据、开没开）；
 	);
 	assert.deepEqual([view.values.EnableChat, view.values.EnableCompose, view.values.EnableVision, view.values.EnableAccount], ["1", "0", "1", "1"]);
 	assert.equal(view.features[0].basis, "请求的 User-Agent 以 VisualIntelligence 开头");
-	assert.equal(view.features[0].on, "打开：由你设置的模型识图并说明。这个模型必须能识图，DeepSeek 不行。");
+	assert.equal(view.features[0].on, "打开：由你设置的模型识图并说明。这个模型必须能识图。");
 	for (const item of view.features) assert.ok(!(item.arg in view.secrets), "开关不是密钥");
 	assert.equal(view.values.VisionPrompt, "");
 });

@@ -19,7 +19,7 @@ export const DEFAULT_VISION_PROMPT = [
  * @param {{label:string,model:string}} cfg resolveConfig 的成功结果
  * @returns {string} 分行的说明
  */
-export const noVisionText = cfg => ["当前的模型不能识图", `服务商：${cfg.label} · ${cfg.model}`, "视觉智能需要能识图的模型，Grok、Claude、GPT、Gemini 都可以。", "也可以在设置面板的「接管」里关掉「视觉智能」，让它交给千问。"].join("\n");
+export const noVisionText = cfg => ["当前的模型不能识图", `服务商：${cfg.label} · ${cfg.model}`, "视觉智能需要能识图的模型，Grok、Claude、GPT、Gemini 和 DeepSeek 的 deepseek-flash 都可以。", "也可以在设置面板的「接管」里关掉「视觉智能」，让它交给千问。"].join("\n");
 
 /** 标题里不要的符号：Markdown 的加粗、标题、引用、代码、分割线 */
 const MARKDOWN = /[*#>`_~-]+/g;

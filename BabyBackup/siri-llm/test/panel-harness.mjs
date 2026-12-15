@@ -17,10 +17,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * 打开一个设置面板，等它加载完。
- * @param {{args?:object,seed?:()=>void,runner?:(env:object)=>void,transport?:(action:string,init:object)=>Promise<{status:number,json:()=>Promise<object>}>,glass?:object}} [options] glass 是页面上的 siriGlass（fakeGlass），不给就是没有这个脚本；args 是模块参数；seed 在面板打开之前运行，用来先往 Surge 的存储里放些数据（请求记录之类）；runner 可以换成别的方式运行程序（比如运行打包后的页面脚本）；transport 可以换成别的方式把请求送到后端（比如送给打包后的面板脚本）
+ * @param {{args?:object,app?:string,seed?:()=>void,runner?:(env:object)=>void,transport?:(action:string,init:object)=>Promise<{status:number,json:()=>Promise<object>}>,glass?:object}} [options] glass 是页面上的 siriGlass（fakeGlass），不给就是没有这个脚本；args 是模块参数；app 是运行在哪个代理工具里（不给就是 Surge）；seed 在面板打开之前运行，用来先往 Surge 的存储里放些数据（请求记录之类）；runner 可以换成别的方式运行程序（比如运行打包后的页面脚本）；transport 可以换成别的方式把请求送到后端（比如送给打包后的面板脚本）
  * @returns {Promise<object>} 面板：能查找元素、模拟点击和输入、看发出过哪些请求
  */
-export async function openPanel({ args = {}, seed, runner, transport, glass } = {}) {
+export async function openPanel({ args = {}, app: tool, seed, runner, transport, glass } = {}) {
 	surge.reset();
 	globalThis.$argument = argString(args);
 	seed?.();
@@ -52,7 +52,7 @@ export async function openPanel({ args = {}, seed, runner, transport, glass } = 
 		}
 	};
 
-	const env = { token: "abc123", document, fetch, globals: glass ? { siriGlass: glass } : {} };
+	const env = { token: "abc123", app: tool, document, fetch, globals: glass ? { siriGlass: glass } : {} };
 	(runner ?? (environment => runClient(client, environment)))(env);
 
 	const { app, layer } = document.containers;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { surge } from "./surge-global.mjs";
 import { UpstreamError, apiRoot, authHeaders } from "../src/llm.mjs";
-import { buildModelsRequest, listModels, parseModels } from "../src/models.mjs";
+import { buildModelsRequest, isChatModel, listModels, parseModels } from "../src/models.mjs";
 import { reply, startUpstream } from "./helpers.mjs";
 
 test("apiRoot：去掉末尾的 /chat/completions 或 /messages 和多余的斜杠，其余原样", () => {
@@ -102,4 +102,11 @@ test("listModels：上游报错、连不上，都抛出能直接给用户看的�
 	surge.reset();
 	await assert.rejects(listModels({ format: "openai", provider: "relay", baseURL: `${up.url}/v1`, key: "k" }), /上游返回 401：密钥无效/);
 	await assert.rejects(listModels({ format: "openai", provider: "relay", baseURL: "http://127.0.0.1:1/v1", key: "k" }), error => error instanceof UpstreamError && /^连不上模型服务：/.test(error.message));
+});
+
+test("isChatModel：画图模型（含 Nano Banana 和 Gemini 的 -image 系列）不算对话模型，对话的 Gemini 照常", () => {
+	for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1", "nano-banana-pro-preview", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-3-pro-image-preview", "gemini-2.5-flash-image", "gpt-image-2.6-flare", "grok-imagine-image-2.0", "imagen-4.0-generate-001"]) {
+		assert.equal(isChatModel(id), false, id);
+	}
+	for (const id of ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.1-pro", "gpt-6-luna", "gpt-6.2-sol", "grok-4.7", "claude-sonnet-5-5", "deepseek-flash", "deepseek-v4-pro"]) assert.equal(isChatModel(id), true, id);
 });

@@ -167,11 +167,11 @@ export function createDocument() {
  * 在隔离的沙盒里运行网页端程序（和浏览器一样，它只能看到 document、fetch、定时器；
  * 引用了模块里的任何变量都会当场报错，这样就验证了「函数自给自足」）。
  * @param {Function|string} client 程序的函数，或它的源码文字
- * @param {{token:string,document:object,fetch:Function,globals?:object}} env 页面环境；globals 是页面全局上别的东西（如 siriGlass）
+ * @param {{token:string,app?:string,document:object,fetch:Function,globals?:object}} env 页面环境；app 是运行在哪个代理工具里（不给就是 Surge）；globals 是页面全局上别的东西（如 siriGlass）
  */
-export function runClient(client, { token, document, fetch, globals }) {
+export function runClient(client, { token, app, document, fetch, globals }) {
 	const source = typeof client === "function" ? client.toString() : client;
-	runPage(`(${source})(${JSON.stringify({ token })});`, { document, fetch, globals });
+	runPage(`(${source})(${JSON.stringify({ token, app })});`, { document, fetch, globals });
 }
 
 /**

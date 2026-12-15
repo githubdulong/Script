@@ -20,6 +20,18 @@ test("base64ToBytes：容忍换行、缺少补位、URL 安全写法", () => {
 	assert.deepEqual([...base64ToBytes(Buffer.from(bytes).toString("base64url"))], [...bytes]);
 });
 
+test("base64ToBytes：夹着空白、换行、多余的补位和非 ASCII 字符也能还原；结果的缓冲区不多不少", () => {
+	for (const length of [0, 1, 2, 3, 4, 5, 76, 77, 1000, 4097]) {
+		const bytes = Uint8Array.from({ length }, (_, i) => (i * 131 + 7) & 255);
+		const noisy = Buffer.from(bytes)
+			.toString("base64")
+			.replace(/(.{7})/g, "$1 \r\n\t中é\u{20bb7}");
+		const out = base64ToBytes(`  ${noisy}=\n=`);
+		assert.deepEqual([...out], [...bytes], `${length} 字节`);
+		assert.equal(out.buffer.byteLength, length, `${length} 字节的缓冲区大小`);
+	}
+});
+
 test("describeImage：PNG / JPEG / WebP（三种编码）的格式与宽高", () => {
 	assert.deepEqual(describeImage(fakePng(1024, 768, 10)), { mime: "image/png", ext: "png", width: 1024, height: 768, known: true });
 	assert.deepEqual(describeImage(fakeJpeg(640, 1136)), { mime: "image/jpeg", ext: "jpg", width: 640, height: 1136, known: true });

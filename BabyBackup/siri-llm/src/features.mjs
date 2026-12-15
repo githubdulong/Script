@@ -25,7 +25,7 @@ export const FEATURES = [
 		userAgent: /^VisualIntelligence\b/i,
 		group: /visualintelligence/i,
 		summary: "用相机对着东西拍一下，让 iPhone 告诉你这是什么。",
-		on: "打开：由你设置的模型识图并说明。这个模型必须能识图，DeepSeek 不行。",
+		on: "打开：由你设置的模型识图并说明。这个模型必须能识图。",
 		off: "关闭：原样交给千问。",
 	},
 	{

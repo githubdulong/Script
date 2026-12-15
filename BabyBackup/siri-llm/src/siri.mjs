@@ -15,6 +15,8 @@ export const SIRI_VISION_MODEL_ID = "qwenapp-apple-vqa-siri";
 
 /** 图片被剥掉时替换成的说明，系统提示里要求模型据此如实回答 */
 export const IMAGE_NOTICE = "[图片：当前模型不支持识图，看不到图片内容]";
+/** 追问时带上的前文里，之前发过的图片不再保留，换成这句说明 */
+export const IMAGE_GONE = "[图片：之前发送过一张图片，现在没有保留]";
 
 /**
  * 判断请求是哪一种。Siri 的对话和 iOS 写作工具里的「撰写」发到同一个地址，区别在于要求的返回格式：
@@ -116,10 +118,20 @@ export function parseSiriRequest(body, { clean = true } = {}) {
 /**
  * 把所有图片换成文字说明（给不支持识图的模型用）。
  * @param {{role:string,parts:object[]}[]} messages 内部消息
+ * @param {string} [notice] 替换成的说明（默认是「模型不支持识图」）
  * @returns {{role:string,parts:object[]}[]} 新数组，不修改入参
  */
-export function stripImages(messages) {
-	return messages.map(m => ({ ...m, parts: m.parts.map(p => (p.type === "image" ? { type: "text", text: IMAGE_NOTICE } : p)) }));
+export function stripImages(messages, notice = IMAGE_NOTICE) {
+	return messages.map(m => ({ ...m, parts: m.parts.map(p => (p.type === "image" ? { type: "text", text: notice } : p)) }));
+}
+
+/**
+ * 追问发往 /v1/sessions/<会话号>/responses，会话号就是上一次响应里给出的那个。
+ * @param {string|undefined} url 请求地址
+ * @returns {string} 会话号；第一次提问（地址里没有会话号）时为空字符串
+ */
+export function sessionIdOf(url) {
+	return /\/v1\/sessions\/([^/?#]+)\/responses(?:[?#]|$)/.exec(String(url ?? ""))?.[1] ?? "";
 }
 
 /**
@@ -207,25 +219,35 @@ const text = value => ({ text: { annotations: [], value }, type: "text" });
 const messageItem = content => ({ type: "message", message: { role: "assistant", content } });
 
 /**
+ * 新会话的编号，样子和千问真实的一样。
+ * @param {() => string} [uuid] 生成 UUID 的函数（供测试注入）
+ * @returns {string} sess_ 加 UUID
+ */
+export const newSessionId = (uuid = randomUUID) => `sess_${uuid()}`;
+
+/**
  * 所有响应共用的外壳：开头的会话 / 响应 / choice 三个事件，和结尾的 completed / done 三个事件。
- * @param {{continueUrl:string,now:()=>number,uuid:()=>string}} options 继续对话的网址，以及可注入的时间 / ID 函数
+ * 追问是在已有的会话里再发一次响应：会话早就建好了，开头不再发 session.created。
+ * @param {{continueUrl:string,now:()=>number,uuid:()=>string,session?:{id:string,resumed:boolean}}} options 继续对话的网址，可注入的时间 / ID 函数，以及会话（不给就新建一个）
  * @returns {{opening:()=>string,closing:(output:object[],model:string)=>string}} 开头和结尾的 SSE 文本
  */
-function envelope({ continueUrl, now, uuid }) {
-	const sessionId = `sess_${uuid()}`;
+function envelope({ continueUrl, now, uuid, session }) {
+	const sessionId = session?.id ?? newSessionId(uuid);
 	const responseId = `resp_${uuid().replaceAll("-", "")}`;
 	const choiceId = `choice_${uuid()}`;
 	const createdAt = now();
+	const created = () =>
+		frame(E.sessionCreated, {
+			expires_at: createdAt + 600,
+			expires_after: { seconds: 600, anchor: "last_active_at" },
+			last_active_at: createdAt,
+			created_at: createdAt,
+			id: sessionId,
+			object: "session",
+		});
 	return {
 		opening: () =>
-			frame(E.sessionCreated, {
-				expires_at: createdAt + 600,
-				expires_after: { seconds: 600, anchor: "last_active_at" },
-				last_active_at: createdAt,
-				created_at: createdAt,
-				id: sessionId,
-				object: "session",
-			}) +
+			(session?.resumed ? "" : created()) +
 			frame(E.responseCreated, { notices: [], session_id: sessionId, created_at: createdAt, model: SIRI_MODEL_ID, id: responseId, choices: [], object: "session.response" }) +
 			frame(E.choiceAdded, { index: 0, choice: { output: [], id: choiceId, continue_url: continueUrl, status: "incomplete" } }),
 		closing: (output, model) => {
@@ -243,12 +265,13 @@ function envelope({ continueUrl, now, uuid }) {
  * 创建一次文字回答的事件生成器。
  * 正文以「JSON 文本的片段」形式流出：全部 delta 拼起来是 {"content":"…","suggestions":["","",""],"summary":"…"}。
  * 写作工具要的是 {"body":"…","refinements":[…]}：用 contentKey 换掉放正文的键，用 rest 换掉正文之后的其余成员。
- * @param {{continueUrl:string,summary?:string,contentKey?:string,rest?:string,model?:string,now?:()=>number,uuid?:()=>string}} options 参数；
- *   contentKey 是放正文的键（默认 content）；rest 是正文之后的 JSON 成员，以逗号开头（默认是 suggestions 和 summary）；model 是响应结束时的 model 字段（默认 qwenapp-apple-tqa，视觉智能是 qwenapp-apple-vqa-siri）；now/uuid 供测试注入
+ * @param {{continueUrl:string,summary?:string,contentKey?:string,rest?:string,model?:string,session?:{id:string,resumed:boolean},now?:()=>number,uuid?:()=>string}} options 参数；
+ *   contentKey 是放正文的键（默认 content）；rest 是正文之后的 JSON 成员，以逗号开头（默认是 suggestions 和 summary）；model 是响应结束时的 model 字段（默认 qwenapp-apple-tqa，视觉智能是 qwenapp-apple-vqa-siri）；
+ *   session 是这条响应所属的会话（id 是会话号，resumed 为真表示追问、不再发 session.created；不给就新建一个会话）；now/uuid 供测试注入
  * @returns {{start:()=>string,delta:(text:string)=>string,finish:()=>string}} 每个方法返回要写出的 SSE 文本
  */
-export function createSiriResponse({ continueUrl, summary, contentKey = "content", rest, model = SIRI_MODEL_ID, now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
-	const shell = envelope({ continueUrl, now, uuid });
+export function createSiriResponse({ continueUrl, summary, contentKey = "content", rest, model = SIRI_MODEL_ID, session, now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
+	const shell = envelope({ continueUrl, now, uuid, session });
 	const head = `{${JSON.stringify(contentKey)}:"`;
 	const members = rest ?? `, "suggestions":["", "", ""], "summary": ${JSON.stringify(summary)}`;
 	let full = "";
@@ -285,35 +308,35 @@ export function createSiriResponse({ continueUrl, summary, contentKey = "content
 
 /**
  * 一次性生成完整的文字响应体（Surge 的脚本只能一次返回整个响应，不能边生成边发）。
- * @param {{text:string,continueUrl:string,summary:string,model?:string,chunkSize?:number}} options 回答文本等参数
+ * @param {{text:string,continueUrl:string,summary:string,model?:string,session?:{id:string,resumed:boolean},chunkSize?:number}} options 回答文本等参数
  * @returns {string} 完整的 SSE 文本
  */
-export function buildSiriBody({ text: answer, continueUrl, summary, model, chunkSize = 40 }) {
-	const siri = createSiriResponse({ continueUrl, summary, model });
+export function buildSiriBody({ text: answer, continueUrl, summary, model, session, chunkSize = 40 }) {
+	const siri = createSiriResponse({ continueUrl, summary, model, session });
 	return siri.start() + splitText(answer, chunkSize).map(chunk => siri.delta(chunk)).join("") + siri.finish();
 }
 
 /**
  * 生成写作工具（撰写）的响应体：事件和文字回答完全一样，只是 JSON 是 {"body":"正文","refinements":["建议","建议","建议"]}。
- * @param {{text:string,refinements:string[],continueUrl:string,contentKey?:string,chunkSize?:number}} options
+ * @param {{text:string,refinements:string[],continueUrl:string,contentKey?:string,session?:{id:string,resumed:boolean},chunkSize?:number}} options
  *   text 是正文；refinements 是修改建议（恰好三条）；contentKey 是请求要求的放正文的键（默认 body）
  * @returns {string} 完整的 SSE 文本
  */
-export function buildComposeBody({ text: body, refinements, continueUrl, contentKey = "body", chunkSize = 40 }) {
+export function buildComposeBody({ text: body, refinements, continueUrl, contentKey = "body", session, chunkSize = 40 }) {
 	const rest = `, "refinements":[${refinements.map(item => JSON.stringify(item)).join(", ")}]`;
-	const siri = createSiriResponse({ continueUrl, contentKey, rest });
+	const siri = createSiriResponse({ continueUrl, contentKey, rest, session });
 	return siri.start() + splitText(body, chunkSize).map(chunk => siri.delta(chunk)).join("") + siri.finish();
 }
 
 /**
  * 生成画图响应体：第一个 item 是 image_generator_call（排队 → 生成 → 完成的一串事件），
  * 第二个 item 是 assistant 消息，里面先是图片，再是一段文字说明。
- * @param {{url:string,width:number,height:number,prompt:string,caption:string,summary:string,continueUrl:string,now?:()=>number,uuid?:()=>string}} options
+ * @param {{url:string,width:number,height:number,prompt:string,caption:string,summary:string,continueUrl:string,session?:{id:string,resumed:boolean},now?:()=>number,uuid?:()=>string}} options
  *   url 是图片地址；prompt 是画图用的描述；caption 是显示在图片下面的文字
  * @returns {string} 完整的 SSE 文本
  */
-export function buildSiriImageBody({ url, width, height, prompt, caption, summary, continueUrl, now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
-	const shell = envelope({ continueUrl, now, uuid });
+export function buildSiriImageBody({ url, width, height, prompt, caption, summary, continueUrl, session, now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
+	const shell = envelope({ continueUrl, now, uuid, session });
 	const call = (status, fields) => ({ type: "image_generator_call", image_generator_call: { ...fields, status } });
 	const finished = call("completed", { tool_name: "image_generator", images: [{ url }], prompt });
 	const image = { type: "image_generator_image", image_generator_image: { width, prompt, url, height } };

@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { surge } from "./surge-global.mjs";
 import { resolveConfig } from "../src/config.mjs";
 import { IMAGE_TOOL } from "../src/image.mjs";
-import { UpstreamError, buildRequest, callModel, endpoint, failureText, notJsonError, parseResponse, toolsRejected } from "../src/llm.mjs";
+import { UpstreamError, buildRequest, callModel, endpoint, failureText, fetchWithRetry, notJsonError, parseResponse, toolsRejected } from "../src/llm.mjs";
 import { describeNow } from "../src/now.mjs";
-import { reply, startUpstream } from "./helpers.mjs";
+import { reply, startUpstream, stubHttp } from "./helpers.mjs";
 
 const text = t => ({ role: "user", parts: [{ type: "text", text: t }] });
 const image = { type: "image", mime: "image/jpeg", data: "QUJD" };
@@ -38,15 +38,18 @@ test("buildRequest（OpenAI 格式）：地址、请求头、没有图片时用�
 test("buildRequest（OpenAI 格式）：有图片时用 content 数组；max tokens 的字段名因服务商而异", () => {
 	const grok = resolveConfig({ GrokKey: "k", MaxTokens: "300" });
 	const gpt = resolveConfig({ Provider: "openai", OpenAIKey: "k", MaxTokens: "300" });
+	const deepseek = resolveConfig({ Provider: "deepseek", DeepSeekKey: "k", MaxTokens: "300" });
 	const messages = [{ role: "user", parts: [image, { type: "text", text: "这是什么" }] }];
-	assert.deepEqual(JSON.parse(buildRequest(grok, "s", messages).body).messages[1].content, [
+	const bodyOf = cfg => JSON.parse(buildRequest(cfg, "s", messages).body);
+	assert.deepEqual(bodyOf(grok).messages[1].content, [
 		{ type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJD" } },
 		{ type: "text", text: "这是什么" },
 	]);
-	assert.equal(JSON.parse(buildRequest(grok, "s", messages).body).max_tokens, 300);
-	const gptBody = JSON.parse(buildRequest(gpt, "s", messages).body);
-	assert.equal(gptBody.max_completion_tokens, 300);
-	assert.ok(!("max_tokens" in gptBody));
+	assert.equal(bodyOf(deepseek).max_tokens, 300);
+	for (const cfg of [grok, gpt]) {
+		assert.equal(bodyOf(cfg).max_completion_tokens, 300, cfg.provider);
+		assert.ok(!("max_tokens" in bodyOf(cfg)), cfg.provider);
+	}
 });
 
 test("buildRequest：中转可以不带密钥（不发 Authorization）", () => {
@@ -62,7 +65,7 @@ test("buildRequest（Claude 格式）：x-api-key、版本头、默认 max_token
 	assert.ok(!("Authorization" in req.headers));
 	assert.deepEqual(JSON.parse(req.body), {
 		model: "claude-sonnet-5-5",
-		max_tokens: 4096,
+		max_tokens: 16000,
 		system: "系统",
 		messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } }, { type: "text", text: "这是什么" }] }],
 	});
@@ -241,4 +244,65 @@ test("callModel：可以指定系统提示词（写作工具用自己的），�
 	const claude = relay({ RelayURL: `${up.url}/v1`, RelayFormat: "anthropic", SystemPrompt: "默认的提示词" });
 	await callModel(claude, [text("x")], { system: "Claude 用的另一份" });
 	assert.ok(up.requests[2].body.system.startsWith("Claude 用的另一份\n\n当前时间："));
+});
+
+const GOOD = { status: 200, headers: { "content-type": "application/json" } };
+const POST = { url: "https://example.com/x", method: "POST", timeout: 30 };
+
+test("fetchWithRetry：连接被对方断开（各种说法）就重发一次，重发的请求和原来的一样，不加 Connection 头", async t => {
+	let failure = "";
+	const seen = stubHttp(t, "post", (_, callback, count) => (count === 1 ? callback(failure) : callback(null, GOOD, "{}")));
+	for (const text of ["Read stream EOF", "read tcp 10.0.0.2:443: connection reset by peer", "Connection reset", "write: broken pipe", "socket hang up", "stream closed", "Unexpected end of stream"]) {
+		failure = text;
+		seen.length = 0;
+		const response = await fetchWithRetry({ ...POST, body: "b" });
+		assert.equal(response.status, 200, text);
+		assert.equal(seen.length, 2, text);
+		assert.equal(seen[1].url, POST.url);
+		assert.equal(seen[1].body, "b");
+		assert.ok(!("Connection" in (seen[1].headers ?? {})), "HTTP/2 上 Connection 是非法的头");
+	}
+});
+
+test("fetchWithRetry：超时、域名解析、证书这类别的错误不重发", async t => {
+	let failure = "";
+	const seen = stubHttp(t, "post", (_, callback) => callback(failure));
+	for (const text of ["HTTP request timeout", "The request timed out.", "DNS lookup failed", "SSL handshake failed", "context deadline exceeded"]) {
+		failure = text;
+		seen.length = 0;
+		await assert.rejects(fetchWithRetry(POST), error => error === text, text);
+		assert.equal(seen.length, 1, text);
+	}
+});
+
+test("fetchWithRetry：剩下的时间不少于 10 秒才重发，重发的超时就是剩下的秒数；最多重发一次", async t => {
+	let alwaysFail = false;
+	const seen = stubHttp(t, "post", (_, callback, count) => (alwaysFail || count === 1 ? callback("Read stream EOF") : callback(null, GOOD, "{}")));
+	const clock = (...times) => () => times.shift();
+	await fetchWithRetry(POST, clock(0, 20_000));
+	assert.deepEqual(
+		seen.map(options => options.timeout),
+		[30, 10],
+		"刚好剩 10 秒：重发",
+	);
+
+	seen.length = 0;
+	await assert.rejects(fetchWithRetry(POST, clock(0, 20_001)), error => error === "Read stream EOF");
+	assert.equal(seen.length, 1, "剩不到 10 秒：不重发");
+
+	seen.length = 0;
+	alwaysFail = true;
+	await assert.rejects(fetchWithRetry(POST), error => error === "Read stream EOF");
+	assert.equal(seen.length, 2, "重发之后还失败，就把错误交出去，不再重发");
+});
+
+test("callModel：连接被断开会自动重发一次；剩下的时间不够就直接报错", async t => {
+	const seen = stubHttp(t, "post", (_, callback, count) => (count === 1 ? callback("Read stream EOF") : callback(null, GOOD, JSON.stringify({ choices: [{ message: { content: "重试成功" } }] }))));
+	const cfg = relay({ RelayURL: "https://example.com/v1", Timeout: "30" });
+	assert.equal((await callModel(cfg, [text("ping")])).text, "重试成功");
+	assert.equal(seen.length, 2);
+
+	seen.length = 0;
+	await assert.rejects(callModel(cfg, [text("ping")], { timeout: 5 }), /连不上模型服务：Read stream EOF/);
+	assert.equal(seen.length, 1);
 });

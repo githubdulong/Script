@@ -48,15 +48,16 @@ src/vision.mjs       视觉智能（相机识图）：内置提示词、不能�
 src/features.mjs     接管项：按 User-Agent 认出是哪个功能发的请求、各自的开关和说明
 src/headers.mjs      读请求头（名字不分大小写）
 src/config.mjs       参数解析与校验
-src/providers.mjs    服务商表（想再兼容一家，在这里加一行）
+src/providers.mjs    服务商表（想再兼容一家，在这里加一行；`textOnly` 标出不能识图的型号，`body` 是对话请求里固定带的参数）
 src/custom.mjs       自定义服务商：设置项的名字、接口格式和模板、请求头 / 请求体参数的校验、整理成配置
-src/urls.mjs         服务商地址的整理（自动补 /v1、Azure 的资源地址和 api-version）
-src/llm.mjs          构造请求、解析 OpenAI / Claude 两种格式的返回（含工具调用）
-src/image.mjs        画图工具、画图接口、把图片存到本地
+src/urls.mjs         服务商地址的整理（自动补 /v1、Azure 的资源地址和 api-version、认 Google 的地址）
+src/llm.mjs          构造请求、解析 OpenAI / Claude 两种格式的返回（含工具调用）、请求被对方断开时重发一次（fetchWithRetry）
+src/image.mjs        画图工具、画图接口（Google 地址走 Gemini 原生 :generateContent，其余是 /images/generations）、把图片存到本地；生成加下载共用一份时间额度
 src/balance.mjs      余额查询（带缓存）
 src/siri.mjs         Siri（千问协议）的请求解析与响应事件生成（文字、画图）
 src/state.mjs        请求结果和请求记录、余额缓存、本地图片的持久化
-src/bytes.mjs        base64 与图片格式 / 尺寸识别
+src/session.mjs      追问的前文：回答后存下对话，追问时按会话号取回
+src/bytes.mjs        base64（解码不复制长字符串，省手机内存）与图片格式 / 尺寸识别
 src/budget.mjs       一次问话里共用的时间额度
 src/log.mjs          不带 emoji 的日志；脚本结束时交出结果（Quantumult X、Stash 的格式不同）
 src/platform.mjs     当前是哪个代理工具，及报错里对应的说法
@@ -70,15 +71,19 @@ test/fake-dom.mjs、test/panel-harness.mjs  在 Node 里运行设置面板网页
 test/glass-env.mjs   玻璃折射脚本的假浏览器（假 WebGL、画布、帧回调、DOM 变动通知）和假的 siriGlass
 test/platform-env.mjs  Loon / Quantumult X / Stash 的假运行环境（Surge 的是 surge-env.mjs）
 test/platforms.test.mjs  四个配置文件的写法和互相一致；platform-runtime.test.mjs 在三个假环境里跑打包后的脚本
+test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明和代入；yaml-subset.mjs 是配套的严格 YAML 解析器
 ```
 
 - 为什么不用 util 的包入口：它在加载时会解析整个 `$argument`，日志开到 `DEBUG` 会把密钥打出来，它的 `qs.parse` 还会截断含 `=` 的值、遇到单独的 `%` 直接抛错。所以参数由 `src/config.mjs` 自己解析，只按需引入 util 的具体模块，见 `src/deps.mjs`。
 - 测试跑的是最终打包出来的脚本：放进一个只有 Surge（或 Loon / Quantumult X / Stash）全局变量的沙盒里，没有 Node 的 `require` / `process`。打包结果必须是纯 ASCII，所以源码里正则里的中文要写成 Unicode 转义。
 - 四个工具的差别只在三处：配置文件的写法（`src/module.mjs`）、脚本交出结果的方式（`src/log.mjs` 的 `complete`）、存储删除和二进制请求（`src/deps.mjs`）。本地回复统一写成 Surge 的 `{response:{…}}`，放行统一写成 `{}`，由 `complete` 转成各工具认的格式。
 - 模块参数、`argument=`、代码三处都由 `src/arguments.mjs` 保持一致，测试会检查。设置面板能保存的项也必须和模块参数一一对应（`src/settings-rules.mjs`），少一项、多一项都会让测试失败。
+- Stash 的覆写参数（`arguments`）同样由参数表生成：只有 `1` / `0` 的做成 `switch`，有固定选项的做成 `select`，其余是 `input`。Stash 脚本的 `argument` 是字符串，所以每个脚本和磁贴写成 `{"名称":${args.名称|json},…}`，Stash 代入后脚本拿到一段 JSON 文本，`parseArgument` 解开它（开关的 `true` / `false` 变成 `1` / `0`）。万一 Stash 没有代入（模板原样留在 `$argument` 里），`parseArgument` 解析出来是空，设置面板里存的设置照常生效。
 - 设置面板的网页端程序（`src/web-client.mjs`）是一个自给自足的函数，页面把它的源码原样放进 `<script>`。测试在隔离的沙盒里用假浏览器运行它（也运行打包压缩后的版本），所以它引用了模块里的任何变量都会当场失败；同时检查它不使用 `innerHTML` 之类会把文字当成网页代码的接口。
 - 玻璃折射脚本（`src/web-glass.mjs`）同样是自给自足的函数，页面把它放在网页端程序前面运行。做法：背后一块固定的 WebGL 画布（`#glass-bg`）画动态背景；每块大玻璃（卡片、标签栏、保存栏、弹层、对话框）里放一块 2D 画布，共用一个 WebGL 着色器算好边缘折射、色散、磨砂和高光，再 `drawImage` 拷进去，只画屏幕上看得见的一截。背景是算出来的，不用贴图；不依赖 `backdrop-filter` 引用 SVG 滤镜（Safari 不支持）。着色器在显卡上跑，测试管不到：假 WebGL 只核对「着色器里声明的 uniform 都设了、设的都声明了」、每个滑杆对应的值、什么时候画、画哪一截、出问题怎么退回去。它的样子要在真浏览器里看：`npm run dev` 打开面板，调窗口尺寸、切浅色 / 深色，拖「外观」里的滑杆。背景色取自样式表里的 `--g-*` 变量（没有 WebGL 时的静态背景用的是同一组），改颜色改那里。
 - 本地图片：Surge 单个存储值最大 4MB，所以按每块 3,000,000 个 base64 字符拆开存（`SiriLLMImage_<id>`、`SiriLLMImage_<id>_<序号>`，第一块带 `parts`）。单张最多 4 块（9 MB），所有图合计最多 6 块；只有一块的图和旧格式相同。
+- 追问：Siri 接着问时发往 `/v1/sessions/<会话号>/responses`（抓包确认），请求里只有新的一句话和 `previous_choice_id`；这个地址不拦的话，请求会原样发给千问，千问返回 `session not exist or expired`，Siri 显示「无法从千问获得回答」。前文存在 `SiriLLMSessions`（`src/session.mjs`），整块读写，所以有条数、字数、段数和时间的上限；图片只留一句说明。追问的响应沿用地址里的会话号，开头不发 `session.created`：这一点是照首次回答推的，没抓到千问对追问的真实响应，只有 @Rabbit-Spec 在 iOS 和 Mac 上测试过这种写法。要对照，在设置里关掉「Siri 对话」接管，让千问真的答一次首问和一次追问，抓下来看。
+- 断流重发：连接被复用时，如果对方已经把它关掉，会报 `EOF`、`Connection reset by peer` 之类的错，原样重发一次通常就通（`src/llm.mjs` 的 `fetchWithRetry`，对话、画图、下载都走它）。只认这类错误：超时、DNS、证书不重发；剩下的时间不到 10 秒也不重发。不加 `Connection: close`，HTTP/2 不允许这个头。
 
 ## 自己托管脚本
 
@@ -92,7 +97,9 @@ test/platforms.test.mjs  四个配置文件的写法和互相一致；platform-r
 
 - 没设：script-path 是相对路径。把 `Siri.LLM.sgmodule` 和 `dist` 里的五个 `.js` 文件放进 Surge 的配置目录（同一层）。只有 Surge 能这样用，另外三个工具的脚本必须是网址。
 
-仓库里提交的四个配置文件是用 `SCRIPT_BASE=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist` 构建的。改了代码重新构建、提交前要带上同样的 `SCRIPT_BASE`，否则配置会退回相对路径，从 raw 链接就装不了了。
+配置里的图标地址也从这个前缀换出来：末尾的 `/dist` 换成 `/docs/icon.png`（Surge、Loon、Stash 有图标字段，Quantumult X 没有）。前缀不以 `/dist` 结尾、或没设，就不写图标。
+
+仓库里提交的四个配置文件是用 `SCRIPT_BASE=https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist` 构建的。改了代码重新构建、提交前要带上同样的 `SCRIPT_BASE`，否则配置会退回相对路径，从 raw 链接就装不了了。
 
 ## 没做的想法
 

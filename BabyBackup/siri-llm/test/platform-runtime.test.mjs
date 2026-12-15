@@ -30,7 +30,7 @@ function run(env, file, { argument, body, url = SIRI_URL, headers = {}, method =
 	return env.waitDone();
 }
 
-/** Quantumult X 和 Stash 没有模块参数：设置只能是设置面板存下来的 */
+/** Quantumult X 没有模块参数，Stash 的覆写参数要自己传 $argument：不传时设置只能是设置面板存下来的 */
 const saveSettings = (env, settings) => env.store.set("SiriLLMSettings", JSON.stringify(settings));
 const relaySettings = up => ({ Provider: "relay", RelayURL: `${up.url}/v1`, RelayModel: "m", RelayKey: "k" });
 
@@ -189,11 +189,78 @@ test("Stash：恢复设置写成空串（没有删除接口），读取仍然正
 	assert.equal(state.values.Timeout, "60");
 });
 
-test("Stash：没有模块参数，配置没填好时提示去设置面板；本地响应还是 { response }", async () => {
+test("Stash：配置没填好时提示去覆写参数或设置面板补；本地响应还是 { response }", async () => {
 	const stash = createStash();
 	const out = await run(stash, "SiriLLM.request.js", { body: ask });
 	assert.equal(out.response.status, 200);
-	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "还没配置好\n原因：Grok 的密钥（GrokKey）没填。\n处理：请在设置面板里补上（iOS 设置 > 千问 > 反馈与申诉）。");
+	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "还没配置好\n原因：Grok 的密钥（GrokKey）没填。\n处理：请在 Stash 的覆写参数里补上，或在设置面板里补上（iOS 设置 > 千问 > 反馈与申诉）。");
+});
+
+/** 覆写里 argument 的写法被 Stash 代入后的样子：每项参数的 JSON 值，开关是 true / false */
+const stashArgument = values => JSON.stringify(values);
+
+test("Stash：覆写参数——$argument 是 JSON 文本、开关是 true / false，请求走通；关掉对话就原样放行", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("来自 Stash 的回答")));
+	t.after(() => up.close());
+	const stash = createStash();
+	const values = { ...relaySettings(up), ImageProvider: "", MaxTokens: "", Timeout: "60", EnableChat: true, EnableCompose: true, EnableVision: true, EnableAccount: true, LogLevel: "WARN" };
+	const out = await run(stash, "SiriLLM.request.js", { body: ask, argument: stashArgument(values) });
+	assert.equal(out.response.status, 200);
+	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "来自 Stash 的回答");
+	assert.equal(up.requests[0].headers.authorization, "Bearer k");
+
+	const off = await run(stash, "SiriLLM.request.js", { body: ask, argument: stashArgument({ ...values, EnableChat: false }) });
+	assert.equal(JSON.stringify(off), "{}", "关掉的原样放行");
+	assert.equal(up.requests.length, 1, "放行时不再请求你的模型");
+});
+
+test("Stash：设置面板里存下的设置盖过覆写参数，清掉之后回到覆写参数", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("好")));
+	t.after(() => up.close());
+	const stash = createStash();
+	const argument = stashArgument({ ...relaySettings(up), RelayModel: "from-params" });
+	await run(stash, "SiriLLM.request.js", { body: ask, argument });
+	saveSettings(stash, { RelayModel: "from-panel" });
+	await run(stash, "SiriLLM.request.js", { body: ask, argument });
+	stash.store.set("SiriLLMSettings", "");
+	await run(stash, "SiriLLM.request.js", { body: ask, argument });
+	assert.deepEqual(up.requests.map(request => request.body.model), ["from-params", "from-panel", "from-params"]);
+});
+
+test("Stash：值里有引号、换行、& = 和 ${args.x} 字样也原样收到", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("好")));
+	t.after(() => up.close());
+	const stash = createStash();
+	const system = '回答要"简短"\n不要用 & = % + 这些字符\\，也别展开 ${args.RelayKey}';
+	await run(stash, "SiriLLM.request.js", { body: ask, argument: stashArgument({ ...relaySettings(up), SystemPrompt: system }) });
+	assert.ok(up.requests[0].body.messages[0].content.startsWith(`${system}\n`), "系统提示词原样放在最前面（后面会附上当前时间）");
+});
+
+test("Stash：首页磁贴和设置面板也读覆写参数，面板里没存过的项显示覆写参数里的值", async () => {
+	const stash = createStash();
+	const argument = stashArgument({ Provider: "relay", RelayURL: "http://127.0.0.1:9/v1", RelayModel: "m", RelayKey: "k", EnableCompose: false });
+	const tile = await run(stash, "SiriLLM.panel.js", { argument });
+	assert.match(tile.content, /对话 {2}中转 · m/);
+
+	const origin = `https://${OAUTH_HOST}`;
+	const entry = await run(stash, "SiriLLM.web.js", { url: `${origin}${ENTRY_PATH}`, method: "GET", argument });
+	const token = new URL(entry.response.headers.Location).searchParams.get("t");
+	const state = JSON.parse((await run(stash, "SiriLLM.web.js", { url: `${origin}${PANEL_PATH}api/state`, headers: { "x-siri-token": token, "sec-fetch-site": "same-origin" }, body: "{}", argument })).response.body);
+	assert.equal(state.values.RelayModel, "m");
+	assert.equal(state.values.EnableCompose, "0", "开关的 false 变成 0");
+	assert.deepEqual(state.saved, [], "覆写参数不算面板存下的设置");
+});
+
+test("Stash：没被代入的参数模板（Stash 5.0 以前不认覆写参数）当作没有参数，设置面板里的设置照常生效", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("来自面板设置的回答")));
+	t.after(() => up.close());
+	const template = '{"Provider":${args.Provider|json},"RelayURL":${args.RelayURL|json},"EnableChat":${args.EnableChat|json}}';
+	const stash = createStash();
+	const broken = await run(stash, "SiriLLM.request.js", { body: ask, argument: template });
+	assert.match(joinDeltas(parseFrames(broken.response.body)).json.content, /Grok 的密钥（GrokKey）没填/);
+	saveSettings(stash, relaySettings(up));
+	const out = await run(stash, "SiriLLM.request.js", { body: ask, argument: template });
+	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "来自面板设置的回答");
 });
 
 test("Stash：首页磁贴拿到的是 title / content / backgroundColor / icon（没有 Surge 的 style），颜色和图标跟着状态", async () => {

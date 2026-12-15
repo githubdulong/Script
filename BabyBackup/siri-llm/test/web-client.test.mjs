@@ -24,7 +24,7 @@ const RELAY = { Provider: "relay", RelayURL: "http://127.0.0.1:1/v1", RelayModel
 const GROK = { Provider: "grok", GrokKey: "xai-abcdefghijkl" };
 
 /** 一条请求记录（默认是 Grok 的一次成功的对话） */
-const record = (feature, extra) => ({ ok: true, kind: "text", feature, provider: "grok", label: "Grok", model: "grok-4", ms: 2000, chars: 100, ...extra });
+const record = (feature, extra) => ({ ok: true, kind: "text", feature, provider: "grok", label: "Grok", model: "grok-4.7", ms: 2000, chars: 100, ...extra });
 
 /** 面板打开前先放进去的记录：三次真实请求（对话成功 / 创作成功 / 视觉智能失败）+ 一次放行，从旧到新 */
 const seedHistory = () => {
@@ -62,17 +62,17 @@ test("概览：顶部卡片是服务商、模型、状态徽章、密钥、设�
 	const panel = await openPanel({ args: GROK });
 	const hero = panel.hero();
 	assert.equal(hero.querySelector(".eyebrow").textContent, "Grok");
-	assert.equal(hero.querySelector(".big").textContent, "grok-4");
+	assert.equal(hero.querySelector(".big").textContent, "grok-4.7");
 	assert.equal(hero.querySelector(".badge").textContent, "已就绪");
 	assert.ok(hero.querySelector(".badge").hasClass("good"));
 	assert.equal(hero.querySelector(".banner"), null);
 	assert.equal(panel.heroValue("密钥"), "已填写 xai-…ijkl");
-	assert.equal(panel.heroValue("设置页账号名"), "grok-4");
+	assert.equal(panel.heroValue("设置页账号名"), "grok-4.7");
 	assert.equal(panel.heroValue("绘图"), "未启用");
 	assert.equal(panel.hasHeroRow("余额"), false, "Grok 查不了余额");
 	assert.equal(panel.hasHeroRow("最近测试"), false, "还没测过");
 	assert.deepEqual(panel.pill(), { text: "运行中", tone: "good" });
-	assert.equal(panel.app.querySelector(".sub").textContent, "Grok · grok-4");
+	assert.equal(panel.app.querySelector(".sub").textContent, "Grok · grok-4.7");
 });
 
 test("概览：没配好时顶部是红色的「未配置」和原因，右上角也是「未配置」；密钥那一行标红", async () => {
@@ -121,9 +121,9 @@ test("概览：「数据」显示成功率（带进度条和颜色）、请求�
 		],
 	);
 	assert.match(log[0].detail, /^\d\d-\d\d \d\d:\d\d · 原样交给千问$/);
-	assert.match(log[1].detail, /^\d\d-\d\d \d\d:\d\d · 1\.0 秒 · grok-4$/);
+	assert.match(log[1].detail, /^\d\d-\d\d \d\d:\d\d · 1\.0 秒 · grok-4\.7$/);
 	assert.equal(log[1].error, "上游返回 429：请求太频繁");
-	assert.match(log[3].detail, /^\d\d-\d\d \d\d:\d\d · 2\.0 秒 · 168 字 · grok-4$/);
+	assert.match(log[3].detail, /^\d\d-\d\d \d\d:\d\d · 2\.0 秒 · 168 字 · grok-4\.7$/);
 	assert.equal(log[2].error, "");
 	assert.equal(panel.section("最近请求").querySelector(".hint").textContent, "最近 4 条");
 });
@@ -167,7 +167,7 @@ test("概览：绘图的请求在名字后面标「绘图」；没有记录时�
 
 	const panel = await openPanel({ args: GROK, seed: () => recordRequest(record("chat", { kind: "image", ms: 8600, chars: 0 })) });
 	assert.equal(panel.log()[0].title, "Siri 对话 · 绘图");
-	assert.match(panel.log()[0].detail, /^\d\d-\d\d \d\d:\d\d · 8\.6 秒 · grok-4$/);
+	assert.match(panel.log()[0].detail, /^\d\d-\d\d \d\d:\d\d · 8\.6 秒 · grok-4\.7$/);
 });
 
 test("概览：「最近请求」只列最近的 8 条（记录里最多存 20 条）", async () => {
@@ -223,7 +223,7 @@ test("概览：「最近请求」的「清除」先问一句，点取消什么�
 		args: GROK,
 		seed: () => {
 			seedHistory();
-			recordTest({ ok: true, ms: 900, provider: "grok", model: "grok-4" });
+			recordTest({ ok: true, ms: 900, provider: "grok", model: "grok-4.7" });
 		},
 	});
 	assert.equal(panel.log().length, 4);
@@ -282,7 +282,7 @@ test("余额：DeepSeek 打开页面就自动查一次，点「刷新」再查�
 	assert.equal(panel.heroValue("余额"), "¥88.80");
 	assert.equal(panel.tiles()["余额"].value, "¥88.80");
 	assert.equal(panel.tiles()["余额"].note, "在上面可以刷新");
-	assert.equal(panel.heroValue("设置页账号名"), "deepseek-chat · ¥88.80");
+	assert.equal(panel.heroValue("设置页账号名"), "deepseek-flash · ¥88.80");
 
 	panel.button("刷新").click();
 	assert.equal(panel.heroValue("余额"), "查询中……");
@@ -317,7 +317,7 @@ test("对话模型：中转多出「地址」「接口格式」；换服务商�
 
 	panel.choose(panel.select("对话模型", "服务商"), "grok");
 	assert.deepEqual(panel.labels("对话模型"), ["服务商", "模型", "密钥"]);
-	assert.equal(panel.input("对话模型", "模型").value, "grok-4");
+	assert.equal(panel.input("对话模型", "模型").value, "grok-4.7");
 	assert.equal(panel.input("对话模型", "密钥").attrs.placeholder, "必填");
 	assert.equal(panel.barShown(), true);
 	assert.equal(panel.barCount(), "1 项未保存");
@@ -337,7 +337,7 @@ test("编辑和保存：只把改过的项交给保存；改回原值就不算�
 	const model = panel.input("对话模型", "模型");
 	panel.type(model, "grok-3");
 	assert.equal(panel.barCount(), "1 项未保存");
-	panel.type(panel.input("对话模型", "模型"), "grok-4");
+	panel.type(panel.input("对话模型", "模型"), "grok-4.7");
 	assert.equal(panel.barShown(), false, "改回原值，不再算修改");
 
 	panel.type(panel.input("对话模型", "模型"), "grok-3");
@@ -384,7 +384,7 @@ test("放弃：草稿清空，输入框回到已保存的值，栏收起；不�
 	assert.equal(panel.barCount(), "3 项未保存");
 	panel.button("放弃").click();
 	assert.equal(panel.barShown(), false);
-	assert.equal(panel.input("对话模型", "模型").value, "grok-4");
+	assert.equal(panel.input("对话模型", "模型").value, "grok-4.7");
 	assert.equal(panel.select("通用", "日志等级").value, "WARN");
 	assert.equal(panel.isOn("视觉智能"), true);
 	assert.ok(!panel.calls.some(call => call.action === "save"));
@@ -552,7 +552,7 @@ test("绘图：没选服务商时只有一行；选了才出现模型、测试�
 
 	panel.choose(panel.select("绘图", "服务商"), "grok");
 	assert.deepEqual(panel.labels("绘图"), ["服务商", "模型", "密钥"]);
-	assert.equal(panel.input("绘图", "模型").attrs.placeholder, "grok-2-image");
+	assert.equal(panel.input("绘图", "模型").attrs.placeholder, "grok-imagine-image-2.0");
 	assert.equal(panel.input("绘图", "密钥").attrs.placeholder, "已填写 xai-…ijkl");
 	assert.ok(!panel.section("绘图").querySelector(".foot").textContent.includes("同一把密钥"));
 	assert.equal(panel.hasButton("清除密钥"), true, "Grok 的密钥已保存，可以在这里清除");
@@ -837,6 +837,21 @@ test("维护：「恢复为模块参数」先确认，点取消什么都不做�
 	await panel.settle();
 	assert.equal(panel.calls.at(-1).action, "clear-stats");
 	assert.equal(panel.toast().textContent, "已清除");
+});
+
+test("维护：另一份配置的叫法跟着工具走——Surge 模块参数、Loon 插件参数、Stash 覆写参数，Quantumult X 没有就叫默认值", async () => {
+	for (const [app, name, reset] of [
+		["Surge", "模块参数", "改用 Surge 模块参数里填的值"],
+		["Loon", "插件参数", "改用 Loon 插件参数里填的值"],
+		["Stash", "覆写参数", "改用 Stash 覆写参数里填的值"],
+		["Quantumult X", "默认值", "恢复成默认值"],
+	]) {
+		const panel = await openPanel({ args: GROK, app });
+		assert.match(panel.section("维护").querySelector(".foot").textContent, new RegExp(`现在用的都是${name}。`), app);
+		panel.cardButton("维护", `恢复为${name}`).click();
+		assert.equal(panel.dialog().querySelector("h3").textContent, `恢复为${name}`, app);
+		assert.ok(panel.dialog().textContent.includes(`清掉面板里保存的设置，${reset}？`), app);
+	}
 });
 
 test("确认框：点遮罩（框外面）等于取消，点框里面不关", async () => {

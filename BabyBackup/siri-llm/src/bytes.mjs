@@ -3,14 +3,17 @@
  */
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-/** 字符 → 6 位数值；同时接受 URL 安全写法的 - 和 _ */
+/** 字符 → 6 位数值；同时接受 URL 安全写法的 - 和 _。不是 base64 的字符（空白、换行、= 补位）是 255 */
 const LOOKUP = (() => {
-	const table = new Uint8Array(128);
+	const table = new Uint8Array(128).fill(255);
 	for (let i = 0; i < ALPHABET.length; i++) table[ALPHABET.charCodeAt(i)] = i;
 	table[45] = 62;
 	table[95] = 63;
 	return table;
 })();
+
+/** 一个字符的 6 位数值；不是 base64 字符（含非 ASCII）时是 255 */
+const sextet = code => (code < 128 ? LOOKUP[code] : 255);
 
 /**
  * 字节 → base64 文本。
@@ -37,17 +40,21 @@ export function bytesToBase64(bytes) {
 
 /**
  * base64 文本 → 字节。空白、换行、= 补位都会被忽略，也接受 URL 安全写法。
+ * 边读边跳过，不先生成一份清洗过的长字符串：几 MB 的图片多一份拷贝，手机上的脚本内存就吃紧了。
  * @param {string} text base64 文本
  * @returns {Uint8Array} 解码后的字节
  */
 export function base64ToBytes(text) {
-	const clean = text.replace(/[^A-Za-z0-9+/_-]/g, "");
-	const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+	let valid = 0;
+	for (let i = 0; i < text.length; i++) if (sextet(text.charCodeAt(i)) !== 255) valid++;
+	const out = new Uint8Array(Math.floor((valid * 3) / 4));
 	let written = 0;
 	let buffer = 0;
 	let bits = 0;
-	for (let i = 0; i < clean.length; i++) {
-		buffer = (buffer << 6) | LOOKUP[clean.charCodeAt(i)];
+	for (let i = 0; i < text.length; i++) {
+		const value = sextet(text.charCodeAt(i));
+		if (value === 255) continue;
+		buffer = (buffer << 6) | value;
 		bits += 6;
 		if (bits >= 8) {
 			bits -= 8;
@@ -55,7 +62,7 @@ export function base64ToBytes(text) {
 			buffer &= (1 << bits) - 1;
 		}
 	}
-	return out.subarray(0, written);
+	return out;
 }
 
 /**

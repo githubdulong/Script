@@ -78,7 +78,12 @@ test("四条拦截规则各自只命中该命中的地址，且都不含逗号�
 	const request = new RegExp(PATTERNS.request);
 	assert.ok(request.test(`https://${SIRI_HOST}/v1/sessions/responses`));
 	assert.ok(request.test(`https://${SIRI_HOST}/v1/sessions/responses?x=1`));
+	assert.ok(request.test(`https://${SIRI_HOST}/v1/sessions/sess_367748ac-1d7d-4161-ad1c-f73cd2f93715/responses`), "追问发往带会话号的地址");
+	assert.ok(request.test(`https://${SIRI_HOST}/v1/sessions/sess_367748ac-1d7d-4161-ad1c-f73cd2f93715/responses?x=1`));
 	assert.ok(!request.test(`https://${SIRI_HOST}/v1/sessions/responses/abc`));
+	assert.ok(!request.test(`https://${SIRI_HOST}/v1/sessions/sess_x/responses/abc`));
+	assert.ok(!request.test(`https://${SIRI_HOST}/v1/sessions//responses`));
+	assert.ok(!request.test(`https://${SIRI_HOST}/v1/sessions/a/b/responses`));
 	assert.ok(!request.test(`https://${SIRI_HOST}/v1/sessions`));
 	assert.ok(!request.test(`http://${SIRI_HOST}/v1/sessions/responses`));
 

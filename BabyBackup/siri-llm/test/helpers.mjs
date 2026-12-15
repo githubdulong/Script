@@ -94,6 +94,26 @@ export function replyBytes(res, bytes, type = "image/png") {
 	res.end(Buffer.from(bytes));
 }
 
+/**
+ * 测试期间换掉 $httpClient 的某个方法（用来模拟传输错误、慢响应），测试结束时还原。
+ * @param {import("node:test").TestContext} t 当前测试
+ * @param {string} method 方法名，如 post、get
+ * @param {(options:object,callback:Function,count:number)=>void} handler 收到请求时的处理；callback 的用法同 $httpClient：callback("错误说明") 或 callback(null, 响应, 响应体)；count 是这一轮的第几次调用
+ * @returns {object[]} 每次调用收到的请求选项（清空它就是重新计数）
+ */
+export function stubHttp(t, method, handler) {
+	const original = globalThis.$httpClient[method];
+	t.after(() => {
+		globalThis.$httpClient[method] = original;
+	});
+	const seen = [];
+	globalThis.$httpClient[method] = (options, callback) => {
+		seen.push(options);
+		handler(options, callback, seen.length);
+	};
+	return seen;
+}
+
 /** 造一个只有文件头的假 PNG（够识别格式和尺寸，不是能显示的图） */
 export function fakePng(width, height, extra = 0) {
 	const bytes = new Uint8Array(33 + extra);

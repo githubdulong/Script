@@ -13,13 +13,13 @@ test("renderPanel：还没有任何记录", () => {
 	const panel = renderPanel(GOOD, {});
 	assert.equal(panel.title, "Siri 大模型");
 	assert.equal(panel.style, "info");
-	assert.deepEqual(rows(panel), ["对话  Grok · grok-4", "密钥  xai-…ijkl", "绘图  未启用", "最近  还没收到过 Siri 请求", "测试  点刷新按钮试一下"]);
+	assert.deepEqual(rows(panel), ["对话  Grok · grok-4.7", "密钥  xai-…ijkl", "绘图  未启用", "最近  还没收到过 Siri 请求", "测试  点刷新按钮试一下"]);
 });
 
 test("renderPanel：每一行都是「两个字的标签 + 两个空格 + 内容」，内容自然对齐", () => {
 	const full = renderPanel(
 		resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" }),
-		{ last: { ok: true, kind: "text", t: T, ms: 2345, chars: 168, provider: "grok" }, test: { ok: true, t: T, ms: 900, provider: "grok", model: "grok-4" }, ok: 3, fail: 1 },
+		{ last: { ok: true, kind: "text", t: T, ms: 2345, chars: 168, provider: "grok" }, test: { ok: true, t: T, ms: 900, provider: "grok", model: "grok-4.7" }, ok: 3, fail: 1 },
 		"¥110.00",
 	);
 	assert.equal(rows(full).length, 7);
@@ -27,7 +27,7 @@ test("renderPanel：每一行都是「两个字的标签 + 两个空格 + 内容
 });
 
 test("renderPanel：有余额就显示，位置在密钥后面", () => {
-	assert.deepEqual(rows(renderPanel(GOOD, {}, "¥110.00")).slice(0, 4), ["对话  Grok · grok-4", "密钥  xai-…ijkl", "余额  ¥110.00", "绘图  未启用"]);
+	assert.deepEqual(rows(renderPanel(GOOD, {}, "¥110.00")).slice(0, 4), ["对话  Grok · grok-4.7", "密钥  xai-…ijkl", "余额  ¥110.00", "绘图  未启用"]);
 });
 
 test("renderPanel：最近一次成功（对话 / 绘图）、失败，以及累计次数和颜色", () => {
@@ -46,7 +46,7 @@ test("renderPanel：最近一次成功（对话 / 绘图）、失败，以及累
 
 test("renderPanel：颜色跟最新的一条走；测试结果只对当时的服务商和模型有效", () => {
 	const last = { ok: false, kind: "text", t: T, ms: 1, chars: 0, provider: "grok", error: "x" };
-	const test = { ok: true, t: T + 60_000, ms: 1200, provider: "grok", model: "grok-4" };
+	const test = { ok: true, t: T + 60_000, ms: 1200, provider: "grok", model: "grok-4.7" };
 	assert.equal(renderPanel(GOOD, { last, test }).style, "good", "测试比失败的请求新，说明已经修好");
 	assert.equal(rows(renderPanel(GOOD, { last, test })).at(-1), "测试  成功 · 11-05 03:13 · 1.2 秒");
 	assert.equal(rows(renderPanel(GOOD, { test: { ...test, ok: false, error: "超时" } })).at(-1), "测试  失败 · 11-05 03:13 · 1.2 秒 · 超时");
@@ -60,7 +60,7 @@ test("renderPanel：颜色跟最新的一条走；测试结果只对当时的服
 test("renderPanel：配置不对时显示原因，颜色是 error，不显示测试行", () => {
 	const panel = renderPanel(resolveConfig({ Provider: "grok" }), {});
 	assert.equal(panel.style, "error");
-	assert.deepEqual(rows(panel), ["对话  Grok · grok-4", "提示  Grok 的密钥（GrokKey）没填。", "最近  还没收到过 Siri 请求"]);
+	assert.deepEqual(rows(panel), ["对话  Grok · grok-4.7", "提示  Grok 的密钥（GrokKey）没填。", "最近  还没收到过 Siri 请求"]);
 	assert.equal(rows(renderPanel(resolveConfig({ Provider: "bard" }), {}))[0], "对话  还没选好服务商");
 });
 
@@ -70,7 +70,7 @@ test("renderPanel：自己搭的中转没填密钥时有说明", () => {
 });
 
 test("renderPanel：绘图一行：已配好显示服务商和模型，没配好说明原因", () => {
-	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" }), {}))[2], "绘图  Grok · grok-2-image");
+	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" }), {}))[2], "绘图  Grok · grok-imagine-image-2.0");
 	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "openai" }), {}))[2], "绘图  配置有误：GPT 的密钥（OpenAIKey）没填，画图要用它。");
 });
 
@@ -172,7 +172,7 @@ test("describeLast：Surge 面板里，写作工具标「创作」、视觉智�
 });
 
 test("describeEntry：把一条请求记录整理成设置面板要显示的样子；放行的记录没有耗时；老记录没有功能就当作 Siri 对话", () => {
-	assert.deepEqual(describeEntry({ t: T, ok: true, kind: "image", feature: "chat", ms: 14_200, chars: 12, label: "Grok", model: "grok-4" }), {
+	assert.deepEqual(describeEntry({ t: T, ok: true, kind: "image", feature: "chat", ms: 14_200, chars: 12, label: "Grok", model: "grok-4.7" }), {
 		when: "11-05 03:12",
 		feature: "chat",
 		pass: false,
@@ -181,7 +181,7 @@ test("describeEntry：把一条请求记录整理成设置面板要显示的样�
 		seconds: "14.2 秒",
 		chars: 12,
 		label: "Grok",
-		model: "grok-4",
+		model: "grok-4.7",
 		error: "",
 	});
 	assert.deepEqual(describeEntry({ t: T, pass: true, feature: "vision" }), { when: "11-05 03:12", feature: "vision", pass: true, ok: false, kind: "text", seconds: "", chars: 0, label: "", model: "", error: "" });

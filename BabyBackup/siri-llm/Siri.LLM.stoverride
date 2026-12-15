@@ -1,11 +1,173 @@
 name: 'Siri 大模型'
-desc: '把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名在设置面板里填：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。'
-author: 'baby'
-homepage: 'https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm'
-icon: 'https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png'
+desc: '把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在覆写参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。'
+author: 'ios151[https://t.me/ios151]'
+homepage: 'https://github.com/Yu9191/siri-llm'
+icon: 'https://raw.githubusercontent.com/Yu9191/siri-llm/main/docs/icon.png'
 category: 'AI'
 date: '2026-12-15'
-version: '1.6.0'
+version: '1.6.1'
+arguments-version: 1
+arguments:
+  Provider:
+    type: select
+    title: '[对话] 现在用哪一家'
+    description: '想换一家，只改这一项。'
+    default: 'grok'
+    options:
+      - value: 'grok'
+        label: 'Grok（xAI）'
+      - value: 'claude'
+        label: 'Claude（Anthropic）'
+      - value: 'openai'
+        label: 'GPT（OpenAI）'
+      - value: 'gemini'
+        label: 'Gemini（Google）'
+      - value: 'deepseek'
+        label: 'DeepSeek'
+      - value: 'relay'
+        label: '普通中转（OpenAI 兼容）'
+  GrokKey:
+    type: input
+    title: '[Grok] 密钥'
+    description: '在官方开发者平台创建，网页版的订阅登录不能用。'
+  GrokModel:
+    type: input
+    title: '[Grok] 模型名称'
+    description: '改成你的账号能用的模型。'
+    default: 'grok-4.7'
+  ClaudeKey:
+    type: input
+    title: '[Claude] 密钥'
+    description: '在官方开发者平台创建，网页版的订阅登录不能用。'
+  ClaudeModel:
+    type: input
+    title: '[Claude] 模型名称'
+    description: '改成你的账号能用的模型。'
+    default: 'claude-sonnet-5-5'
+  OpenAIKey:
+    type: input
+    title: '[GPT] 密钥'
+    description: '在官方开发者平台创建，网页版的订阅登录不能用。'
+  OpenAIModel:
+    type: input
+    title: '[GPT] 模型名称'
+    description: '改成你的账号能用的模型。'
+    default: 'gpt-6-luna'
+  GeminiKey:
+    type: input
+    title: '[Gemini] 密钥'
+    description: '在官方开发者平台创建，网页版的订阅登录不能用。'
+  GeminiModel:
+    type: input
+    title: '[Gemini] 模型名称'
+    description: '改成你的账号能用的模型。'
+    default: 'gemini-3.5-flash-lite'
+  DeepSeekKey:
+    type: input
+    title: '[DeepSeek] 密钥'
+    description: '在官方开发者平台创建，网页版的订阅登录不能用。'
+  DeepSeekModel:
+    type: input
+    title: '[DeepSeek] 模型名称'
+    description: '改成你的账号能用的模型。'
+    default: 'deepseek-flash'
+  RelayURL:
+    type: input
+    title: '[中转] 地址'
+    description: '写到 /v1 为止，例如 https://example.com/v1。只写域名时会自动补上 /v1。'
+  RelayKey:
+    type: input
+    title: '[中转] 密钥'
+    description: '自己搭的中转不需要密钥时可以留空。'
+  RelayModel:
+    type: input
+    title: '[中转] 模型名称'
+    description: '按中转给的名称填写，必填。'
+  RelayFormat:
+    type: select
+    title: '[中转] 接口格式'
+    description: '不确定就保持 openai。'
+    default: 'openai'
+    options:
+      - value: 'openai'
+        label: 'OpenAI 格式（绝大多数中转）'
+      - value: 'anthropic'
+        label: 'Claude 格式'
+  ImageProvider:
+    type: input
+    title: '[画图] 用哪一家画图'
+    description: 'grok；openai；gemini；relay: 用上面中转的地址和密钥；留空表示不画图。密钥用上面对应那一家的。对话模型需要支持工具调用。'
+  ImageModel:
+    type: input
+    title: '[画图] 模型名称'
+    description: '留空用默认。用 relay 画图时必填。'
+  SystemPrompt:
+    type: input
+    title: '[通用] 系统提示词'
+    description: '留空用内置的。里面不要出现英文双引号。'
+  ComposePrompt:
+    type: input
+    title: '[创作] 系统提示词'
+    description: '写作工具里的「撰写」用。留空用内置的。里面不要出现英文双引号。输出格式的要求（正文加三条修改建议）会自动附在后面，不用写。'
+  VisionPrompt:
+    type: input
+    title: '[视觉智能] 系统提示词'
+    description: '相机识图用。留空用内置的。里面不要出现英文双引号。'
+  MaxTokens:
+    type: input
+    title: '[通用] 回答最多多少 token'
+    description: '留空由服务商决定（Claude 默认 16000）。'
+  Timeout:
+    type: input
+    title: '[通用] 最多等多少秒'
+    description: '要等模型写完才会显示，画图更慢。范围 10 到 110，默认 60。'
+    default: '60'
+  Policy:
+    type: input
+    title: '[通用] 请求模型时走哪个策略'
+    description: '留空按你的规则自动选。连不上时，填你的代理策略组名称。'
+  AccountText:
+    type: input
+    title: '[设置页] 账号名处显示的文字'
+    description: '可以用：{provider} 服务商、{model} 模型名、{balance} 余额。用「 · 」隔开成几段，哪一段的内容是空的，这一段就不显示。目前只有 DeepSeek 能查余额。'
+    default: '{model} · {balance}'
+  EnableChat:
+    type: switch
+    title: '[接管] Siri 对话'
+    description: '开启：用你的模型回答；关闭：原样交给千问'
+    default: true
+  EnableCompose:
+    type: switch
+    title: '[接管] 写作工具里的「撰写」'
+    description: '开启：用你的模型来写；关闭：原样交给千问'
+    default: true
+  EnableVision:
+    type: switch
+    title: '[接管] 视觉智能（相机识图）'
+    description: '开启：用你的模型识图，模型必须能识图；关闭：原样交给千问'
+    default: true
+  EnableAccount:
+    type: switch
+    title: '[接管] 设置页里的账号名'
+    description: '开启：显示「模型名 · 余额」；关闭：显示千问原来的账号'
+    default: true
+  LogLevel:
+    type: select
+    title: '[调试] 日志等级'
+    default: 'WARN'
+    options:
+      - value: 'OFF'
+        label: '关闭'
+      - value: 'ERROR'
+        label: '只记录错误'
+      - value: 'WARN'
+        label: '警告及以上'
+      - value: 'INFO'
+        label: '信息及以上'
+      - value: 'DEBUG'
+        label: '调试'
+      - value: 'ALL'
+        label: '全部'
 
 http:
   mitm:
@@ -13,27 +175,31 @@ http:
     - oauth2-open.qianwen.com
     - yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com
   script:
-    - match: '^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/responses(?:\?.*)?$'
+    - match: '^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?$'
       name: SiriLLM.request
       type: request
       require-body: true
       max-size: 4194304
       timeout: 120
+      argument: '{"Provider":${args.Provider|json},"GrokKey":${args.GrokKey|json},"GrokModel":${args.GrokModel|json},"ClaudeKey":${args.ClaudeKey|json},"ClaudeModel":${args.ClaudeModel|json},"OpenAIKey":${args.OpenAIKey|json},"OpenAIModel":${args.OpenAIModel|json},"GeminiKey":${args.GeminiKey|json},"GeminiModel":${args.GeminiModel|json},"DeepSeekKey":${args.DeepSeekKey|json},"DeepSeekModel":${args.DeepSeekModel|json},"RelayURL":${args.RelayURL|json},"RelayKey":${args.RelayKey|json},"RelayModel":${args.RelayModel|json},"RelayFormat":${args.RelayFormat|json},"ImageProvider":${args.ImageProvider|json},"ImageModel":${args.ImageModel|json},"SystemPrompt":${args.SystemPrompt|json},"ComposePrompt":${args.ComposePrompt|json},"VisionPrompt":${args.VisionPrompt|json},"MaxTokens":${args.MaxTokens|json},"Timeout":${args.Timeout|json},"Policy":${args.Policy|json},"AccountText":${args.AccountText|json},"EnableChat":${args.EnableChat|json},"EnableCompose":${args.EnableCompose|json},"EnableVision":${args.EnableVision|json},"EnableAccount":${args.EnableAccount|json},"LogLevel":${args.LogLevel|json}}'
     - match: '^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$'
       name: SiriLLM.account
       type: request
       timeout: 30
+      argument: '{"Provider":${args.Provider|json},"GrokKey":${args.GrokKey|json},"GrokModel":${args.GrokModel|json},"ClaudeKey":${args.ClaudeKey|json},"ClaudeModel":${args.ClaudeModel|json},"OpenAIKey":${args.OpenAIKey|json},"OpenAIModel":${args.OpenAIModel|json},"GeminiKey":${args.GeminiKey|json},"GeminiModel":${args.GeminiModel|json},"DeepSeekKey":${args.DeepSeekKey|json},"DeepSeekModel":${args.DeepSeekModel|json},"RelayURL":${args.RelayURL|json},"RelayKey":${args.RelayKey|json},"RelayModel":${args.RelayModel|json},"RelayFormat":${args.RelayFormat|json},"ImageProvider":${args.ImageProvider|json},"ImageModel":${args.ImageModel|json},"SystemPrompt":${args.SystemPrompt|json},"ComposePrompt":${args.ComposePrompt|json},"VisionPrompt":${args.VisionPrompt|json},"MaxTokens":${args.MaxTokens|json},"Timeout":${args.Timeout|json},"Policy":${args.Policy|json},"AccountText":${args.AccountText|json},"EnableChat":${args.EnableChat|json},"EnableCompose":${args.EnableCompose|json},"EnableVision":${args.EnableVision|json},"EnableAccount":${args.EnableAccount|json},"LogLevel":${args.LogLevel|json}}'
     - match: '^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$'
       name: SiriLLM.image
       type: request
       binary-mode: true
       timeout: 30
+      argument: '{"LogLevel":${args.LogLevel|json}}'
     - match: '^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$'
       name: SiriLLM.web
       type: request
       require-body: true
       max-size: 262144
       timeout: 70
+      argument: '{"Provider":${args.Provider|json},"GrokKey":${args.GrokKey|json},"GrokModel":${args.GrokModel|json},"ClaudeKey":${args.ClaudeKey|json},"ClaudeModel":${args.ClaudeModel|json},"OpenAIKey":${args.OpenAIKey|json},"OpenAIModel":${args.OpenAIModel|json},"GeminiKey":${args.GeminiKey|json},"GeminiModel":${args.GeminiModel|json},"DeepSeekKey":${args.DeepSeekKey|json},"DeepSeekModel":${args.DeepSeekModel|json},"RelayURL":${args.RelayURL|json},"RelayKey":${args.RelayKey|json},"RelayModel":${args.RelayModel|json},"RelayFormat":${args.RelayFormat|json},"ImageProvider":${args.ImageProvider|json},"ImageModel":${args.ImageModel|json},"SystemPrompt":${args.SystemPrompt|json},"ComposePrompt":${args.ComposePrompt|json},"VisionPrompt":${args.VisionPrompt|json},"MaxTokens":${args.MaxTokens|json},"Timeout":${args.Timeout|json},"Policy":${args.Policy|json},"AccountText":${args.AccountText|json},"EnableChat":${args.EnableChat|json},"EnableCompose":${args.EnableCompose|json},"EnableVision":${args.EnableVision|json},"EnableAccount":${args.EnableAccount|json},"LogLevel":${args.LogLevel|json}}'
 
 tiles:
   - name: SiriLLM.panel
@@ -43,20 +209,21 @@ tiles:
     icon: 'waveform'
     backgroundColor: '#636366'
     url: 'https://oauth2-open.qianwen.com/gateway/oauth/banned'
+    argument: '{"Provider":${args.Provider|json},"GrokKey":${args.GrokKey|json},"GrokModel":${args.GrokModel|json},"ClaudeKey":${args.ClaudeKey|json},"ClaudeModel":${args.ClaudeModel|json},"OpenAIKey":${args.OpenAIKey|json},"OpenAIModel":${args.OpenAIModel|json},"GeminiKey":${args.GeminiKey|json},"GeminiModel":${args.GeminiModel|json},"DeepSeekKey":${args.DeepSeekKey|json},"DeepSeekModel":${args.DeepSeekModel|json},"RelayURL":${args.RelayURL|json},"RelayKey":${args.RelayKey|json},"RelayModel":${args.RelayModel|json},"RelayFormat":${args.RelayFormat|json},"ImageProvider":${args.ImageProvider|json},"ImageModel":${args.ImageModel|json},"SystemPrompt":${args.SystemPrompt|json},"ComposePrompt":${args.ComposePrompt|json},"VisionPrompt":${args.VisionPrompt|json},"MaxTokens":${args.MaxTokens|json},"Timeout":${args.Timeout|json},"Policy":${args.Policy|json},"AccountText":${args.AccountText|json},"EnableChat":${args.EnableChat|json},"EnableCompose":${args.EnableCompose|json},"EnableVision":${args.EnableVision|json},"EnableAccount":${args.EnableAccount|json},"LogLevel":${args.LogLevel|json}}'
 
 script-providers:
   SiriLLM.request:
-    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.request.js
+    url: https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist/SiriLLM.request.js
     interval: 86400
   SiriLLM.account:
-    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.account.js
+    url: https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist/SiriLLM.account.js
     interval: 86400
   SiriLLM.image:
-    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.image.js
+    url: https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist/SiriLLM.image.js
     interval: 86400
   SiriLLM.web:
-    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.web.js
+    url: https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist/SiriLLM.web.js
     interval: 86400
   SiriLLM.panel:
-    url: https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist/SiriLLM.panel.js
+    url: https://raw.githubusercontent.com/Yu9191/siri-llm/main/dist/SiriLLM.panel.js
     interval: 86400

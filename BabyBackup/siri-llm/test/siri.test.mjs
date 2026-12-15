@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { IMAGE_NOTICE, SIRI_IMAGE_MODEL_ID, SIRI_MODEL_ID, buildSiriBody, buildSiriImageBody, cleanSpeech, createSiriResponse, deriveSummary, describeShape, parseSiriRequest, splitText, stripImages, userText } from "../src/siri.mjs";
+import { IMAGE_GONE, IMAGE_NOTICE, SIRI_IMAGE_MODEL_ID, SIRI_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, cleanSpeech, createSiriResponse, deriveSummary, describeShape, newSessionId, parseSiriRequest, sessionIdOf, splitText, stripImages, userText } from "../src/siri.mjs";
 import { joinDeltas, parseFrames } from "./helpers.mjs";
 
 const TEXT_ORDER = [
@@ -204,6 +204,7 @@ test("stripImages 把图片换成说明且不修改入参", () => {
 	const out = stripImages(input);
 	assert.deepEqual(out[0].parts[0], { type: "text", text: IMAGE_NOTICE });
 	assert.equal(input[0].parts[0].type, "image");
+	assert.deepEqual(stripImages(input, IMAGE_GONE)[0].parts[0], { type: "text", text: IMAGE_GONE });
 });
 
 test("userText / deriveSummary：去掉唤醒词、取首行、摘要最多 20 字", () => {
@@ -267,4 +268,61 @@ test("parseSiriRequest：用户说的话会去掉唤起说法，助手之前的�
 			["user", "讲个笑话"],
 		],
 	);
+});
+
+const OLD_SESSION = "sess_367748ac-1d7d-4161-ad1c-f73cd2f93715";
+const follow = { id: OLD_SESSION, resumed: true };
+
+test("追问：沿用已有的会话号，开头不再发 session.created，其余事件和首问一样；响应 / choice 编号照常新生成", () => {
+	const first = run(["你好"]);
+	const r = createSiriResponse({ continueUrl: "https://relay.test", summary: "标题", session: follow });
+	const frames = parseFrames(r.start() + r.delta("你好") + r.finish());
+	assert.deepEqual([...new Set(frames.map(f => f.event))], TEXT_ORDER.slice(1));
+	assert.deepEqual(frames.map(f => f.event), first.slice(1).map(f => f.event));
+	const created = frames[0].data["session.response.created"];
+	const done = frames.at(-1).data["session.response.done"];
+	assert.equal(created.session_id, OLD_SESSION);
+	assert.equal(done.session_id, OLD_SESSION);
+	assert.match(created.id, /^resp_[0-9a-f]{32}$/);
+	assert.match(frames[1].data["session.response.choices[].added"].choice.id, /^choice_[0-9a-f-]{36}$/);
+	assert.equal(joinDeltas(frames).json.content, "你好");
+});
+
+test("会话：给了编号但不是追问时照常发 session.created，里面就是给定的编号；不给就自己新建", () => {
+	const r = createSiriResponse({ continueUrl: "https://relay.test", summary: "标题", session: { id: OLD_SESSION, resumed: false } });
+	const frames = parseFrames(r.start() + r.finish());
+	assert.deepEqual([...new Set(frames.map(f => f.event))], TEXT_ORDER);
+	assert.equal(frames[0].data["session.created"].id, OLD_SESSION);
+	assert.equal(frames[1].data["session.response.created"].session_id, OLD_SESSION);
+	assert.match(run(["x"])[0].data["session.created"].id, /^sess_/);
+});
+
+test("追问：画图回答和写作工具的回答也不发 session.created，会话号沿用", () => {
+	const frames = parseFrames(image({ session: follow }));
+	assert.deepEqual(frames.map(f => f.event), IMAGE_ORDER.slice(1));
+	assert.equal(frames[0].data["session.response.created"].session_id, OLD_SESSION);
+	assert.equal(frames.at(-1).data["session.response.done"].session_id, OLD_SESSION);
+
+	const compose = parseFrames(buildComposeBody({ text: "正文", refinements: ["甲", "乙", "丙"], continueUrl: "https://x.test", session: follow }));
+	assert.equal(compose[0].event, "session.response.created");
+	assert.equal(compose[0].data["session.response.created"].session_id, OLD_SESSION);
+	assert.deepEqual(joinDeltas(compose).json, { body: "正文", refinements: ["甲", "乙", "丙"] });
+
+	const text = parseFrames(buildSiriBody({ text: "答", continueUrl: "https://x.test", summary: "摘要", session: follow }));
+	assert.equal(text[0].event, "session.response.created");
+	assert.equal(text.some(f => f.event === "session.created"), false);
+});
+
+test("newSessionId：sess_ 加 UUID，可以注入 UUID 函数", () => {
+	assert.match(newSessionId(), /^sess_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+	assert.equal(newSessionId(() => "u"), "sess_u");
+});
+
+test("sessionIdOf：从追问地址里取会话号；第一次提问和别的地址都是空字符串", () => {
+	const host = "https://prod-yabuli.qianwen.com";
+	assert.equal(sessionIdOf(`${host}/v1/sessions/${OLD_SESSION}/responses`), OLD_SESSION);
+	assert.equal(sessionIdOf(`${host}/v1/sessions/${OLD_SESSION}/responses?stream=1`), OLD_SESSION);
+	for (const url of [`${host}/v1/sessions/responses`, `${host}/v1/sessions/responses?x=1`, `${host}/v1/sessions/${OLD_SESSION}/responses/abc`, `${host}/v1/sessions//responses`, `${host}/v1/sessions`, "", undefined, null]) {
+		assert.equal(sessionIdOf(url), "", String(url));
+	}
 });

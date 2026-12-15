@@ -33,6 +33,24 @@ test("parseArgument：没有引号的写法、对象形式、空输入", () => {
 	assert.deepEqual(parseArgument({ Provider: "grok", n: 5, x: null }), { Provider: "grok", n: "5", x: "" });
 	assert.deepEqual(parseArgument(undefined), {});
 	assert.deepEqual(parseArgument(""), {});
+	assert.deepEqual(parseArgument({ on: true, off: false }), { on: "1", off: "0" }, "对象里的开关变成 1 / 0");
+});
+
+test("parseArgument：Stash 的 JSON 文本——字符串原样，开关 true / false 变成 1 / 0，数字变文字，null 变空", () => {
+	const text = '{"Provider":"relay","RelayKey":"a=b&c","EnableChat":true,"EnableVision":false,"MaxTokens":"","Timeout":60,"Policy":null}';
+	assert.deepEqual(parseArgument(text), { Provider: "relay", RelayKey: "a=b&c", EnableChat: "1", EnableVision: "0", MaxTokens: "", Timeout: "60", Policy: "" });
+	assert.equal(parseArgument('  {"A":"前面有空白"}').A, "前面有空白");
+	assert.equal(parseArgument('{"S":"引号 \\" 换行\\n 反斜杠 \\\\ 花括号 {{{X}}} 后面"}').S, '引号 " 换行\n 反斜杠 \\ 花括号 {{{X}}} 后面');
+	assert.equal(parseArgument('{"S":"{{{S}}}"}').S, "", "未替换的占位符照旧当作空");
+});
+
+test("parseArgument：Stash 没把参数代进去（模板原样留着）、JSON 不完整、不是对象，都当作没有参数", () => {
+	assert.deepEqual(parseArgument('{"Provider":${args.Provider|json},"EnableChat":${args.EnableChat|json}}'), {});
+	assert.deepEqual(parseArgument('{"Provider":"grok"'), {});
+	assert.deepEqual(parseArgument('{"RelayKey":"a=b&c=d"'), {}, "解不开的 JSON 里有 = 和 & 也不当成 a=1&b=2 去拆");
+	assert.deepEqual(parseArgument("{}"), {});
+	assert.deepEqual(parseArgument("[1,2]"), {});
+	assert.deepEqual(parseArgument("null"), {});
 });
 
 test("resolveProviderName：别名与不区分大小写，原型链名称不能蒙混", () => {
@@ -50,11 +68,11 @@ test("resolveConfig：默认 Grok，密钥必填，模型名留空用默认值",
 	assert.equal(missing.ok, false);
 	assert.match(missing.error, /Grok 的密钥（GrokKey）没填/);
 	assert.equal(missing.label, "Grok");
-	assert.equal(missing.model, "grok-4");
+	assert.equal(missing.model, "grok-4.7");
 
 	const cfg = resolveConfig({ GrokKey: "xai-123" });
 	assert.equal(cfg.ok, true);
-	assert.deepEqual([cfg.provider, cfg.format, cfg.baseURL, cfg.model, cfg.vision], ["grok", "openai", "https://api.x.ai/v1", "grok-4", true]);
+	assert.deepEqual([cfg.provider, cfg.format, cfg.baseURL, cfg.model, cfg.vision], ["grok", "openai", "https://api.x.ai/v1", "grok-4.7", true]);
 	assert.equal(cfg.system, defaultSystemPrompt(false));
 	assert.equal(cfg.timeout, 60);
 	assert.equal(cfg.maxTokens, undefined);
@@ -65,19 +83,41 @@ test("resolveConfig：默认 Grok，密钥必填，模型名留空用默认值",
 	assert.equal(resolveConfig({ GrokKey: "k", GrokModel: "grok-3" }).model, "grok-3");
 });
 
-test("resolveConfig：每家官方服务商的接口、格式、是否识图", () => {
+test("resolveConfig：每家官方服务商的接口、格式、默认模型、是否识图", () => {
 	const table = {
-		claude: ["anthropic", "https://api.anthropic.com/v1", true],
-		openai: ["openai", "https://api.openai.com/v1", true],
-		gemini: ["openai", "https://generativelanguage.googleapis.com/v1beta/openai", true],
-		deepseek: ["openai", "https://api.deepseek.com/v1", false],
+		claude: ["anthropic", "https://api.anthropic.com/v1", "claude-sonnet-5-5", true],
+		openai: ["openai", "https://api.openai.com/v1", "gpt-6-luna", true],
+		gemini: ["openai", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", true],
+		deepseek: ["openai", "https://api.deepseek.com/v1", "deepseek-flash", true],
 	};
 	const keys = { claude: "ClaudeKey", openai: "OpenAIKey", gemini: "GeminiKey", deepseek: "DeepSeekKey" };
-	for (const [provider, [format, baseURL, vision]] of Object.entries(table)) {
+	for (const [provider, [format, baseURL, model, vision]] of Object.entries(table)) {
 		const cfg = resolveConfig({ Provider: provider, [keys[provider]]: "k" });
-		assert.deepEqual([cfg.ok, cfg.format, cfg.baseURL, cfg.vision], [true, format, baseURL, vision], provider);
+		assert.deepEqual([cfg.ok, cfg.format, cfg.baseURL, cfg.model, cfg.vision], [true, format, baseURL, model, vision], provider);
 	}
 	assert.equal(resolveConfig({ Provider: "gpt", OpenAIKey: "k" }).provider, "openai");
+});
+
+test("resolveConfig：DeepSeek 只有 deepseek-v4-pro 不能识图（按型号判断，不分大小写）", () => {
+	const vision = model => resolveConfig({ Provider: "deepseek", DeepSeekKey: "k", ...(model && { DeepSeekModel: model }) }).vision;
+	assert.deepEqual([vision(), vision("deepseek-flash"), vision("deepseek-v4-flash"), vision("deepseek-v4-pro"), vision("DeepSeek-V4-Pro")], [true, true, true, false, false]);
+});
+
+test("resolveConfig：预设里固定带的请求参数（Grok 降推理强度、DeepSeek 关思考、GPT 默认模型 reasoning_effort none）；别的模型和别的服务商没有", () => {
+	const pick = (provider, key, model) => resolveConfig({ Provider: provider, [key]: "k", ...(model && { [key.replace("Key", "Model")]: model }) }).body;
+	assert.deepEqual(pick("deepseek", "DeepSeekKey"), { thinking: { type: "disabled" } });
+	assert.deepEqual(pick("deepseek", "DeepSeekKey", "deepseek-v4-pro"), { thinking: { type: "disabled" } });
+	assert.deepEqual(pick("openai", "OpenAIKey"), { reasoning_effort: "none" });
+	assert.equal(pick("openai", "OpenAIKey", "gpt-6.2-sol"), undefined, "gpt-6.2-sol 拒收 none");
+	const low = { reasoning_effort: "low" };
+	assert.deepEqual([pick("grok", "GrokKey"), pick("grok", "GrokKey", "grok-4.3"), pick("grok", "GrokKey", "grok-4.5")], [low, low, low]);
+	for (const model of ["grok-4.20-0309-non-reasoning", "grok-4.20-0309-reasoning", "grok-3", "grok-4.70"]) assert.equal(pick("grok", "GrokKey", model), undefined, model);
+	for (const [provider, key] of [["claude", "ClaudeKey"], ["gemini", "GeminiKey"]]) assert.equal(pick(provider, key), undefined, provider);
+});
+
+test("resolveConfig：Grok 的回答长度用 max_completion_tokens（max_tokens 已弃用）；别家不变", () => {
+	assert.equal(resolveConfig({ GrokKey: "k" }).maxTokensField, "max_completion_tokens");
+	assert.equal(resolveConfig({ Provider: "deepseek", DeepSeekKey: "k" }).maxTokensField, undefined);
 });
 
 test("resolveConfig：Provider 填错时给出可选项；密钥前面多写的 Bearer 会被去掉", () => {
@@ -122,14 +162,30 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	assert.equal(resolveConfig(chat).image, null);
 
 	const grok = resolveConfig({ ...chat, ImageProvider: "grok" }).image;
-	assert.deepEqual([grok.ok, grok.provider, grok.baseURL, grok.key, grok.model, grok.extra], [true, "grok", "https://api.x.ai/v1", "g", "grok-2-image", {}]);
+	assert.deepEqual([grok.ok, grok.provider, grok.baseURL, grok.key, grok.model, grok.extra], [true, "grok", "https://api.x.ai/v1", "g", "grok-imagine-image-2.0", {}]);
 
 	const gpt = resolveConfig({ ...chat, ImageProvider: "gpt" }).image;
-	assert.deepEqual([gpt.provider, gpt.label, gpt.key, gpt.model, gpt.extra], ["openai", "GPT", "o", "gpt-image-1", { output_format: "jpeg" }]);
-	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "dall-e-3" }).image.extra, {}, "dall-e-3 不认 output_format");
+	assert.deepEqual([gpt.provider, gpt.label, gpt.key, gpt.model, gpt.extra], ["openai", "GPT", "o", "gpt-image-2.6-flare", { output_format: "jpeg" }]);
+	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "gpt-image-2.5-sunburst" }).image.extra, { output_format: "jpeg" });
+	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "some-other-image" }).image.extra, {}, "不是 gpt-image 系列就不带 output_format");
 
 	const gemini = resolveConfig({ ...chat, ImageProvider: "gemini" }).image;
-	assert.deepEqual([gemini.model, gemini.extra], ["imagen-3.0-generate-002", { response_format: "b64_json" }]);
+	assert.deepEqual([gemini.baseURL, gemini.key, gemini.model, gemini.extra], ["https://generativelanguage.googleapis.com/v1beta/openai", "m", "gemini-nano-banana-3", {}], "Gemini 画图走原生接口，不再带 OpenAI 风格的参数");
+	assert.equal(resolveConfig({ ...chat, ImageProvider: "gemini", ImageModel: "gemini-3.1-flash-image" }).image.model, "gemini-3.1-flash-image");
+});
+
+test("画图配置：Imagen 已从 Gemini API 下线，配了就直说该换什么；地址不是 Google 的不拦", () => {
+	const chat = { GrokKey: "g", GeminiKey: "m" };
+	for (const model of ["imagen-3.0-generate-002", "imagen-4.0-generate-001", "models/imagen-4.0-fast-generate-001", "IMAGEN-3"]) {
+		const image = resolveConfig({ ...chat, ImageProvider: "gemini", ImageModel: model }).image;
+		assert.deepEqual([image.ok, image.label], [false, "Gemini"], model);
+		assert.match(image.error, /Imagen 系列已经从 Gemini API 下线，请把绘图模型（ImageModel）改成 gemini-nano-banana-3。/, model);
+	}
+	assert.match(resolveImageConfig({ ImageProvider: "gemini", ImageModel: "imagen-3.0-generate-002" }).error, /Imagen 系列已经从 Gemini API 下线/, "没填密钥时也先说 Imagen 的事");
+
+	const relay = { ...chat, ImageProvider: "relay", ImageModel: "imagen-3.0-generate-002" };
+	assert.equal(resolveConfig({ ...relay, RelayURL: "https://generativelanguage.googleapis.com/v1beta/openai" }).image.ok, false, "中转地址指到 Google 也一样");
+	assert.equal(resolveConfig({ ...relay, RelayURL: "https://img.example.com" }).image.ok, true, "别家的中转叫 imagen 照常放行");
 });
 
 test("画图配置：用中转画图时地址和模型名必填，密钥可以不填", () => {

@@ -5,8 +5,8 @@ import { describeNow } from "./now.mjs";
 import { DEFAULT_AZURE_VERSION } from "./urls.mjs";
 
 export const ANTHROPIC_VERSION = "2023-06-01";
-/** Claude 必须带 max_tokens；用户没填时用这个值 */
-const ANTHROPIC_DEFAULT_MAX_TOKENS = 4096;
+/** Claude 必须带 max_tokens；用户没填时用这个值。Sonnet 5.5 默认会先思考，思考也占这份额度，太小会把回答挤没 */
+const ANTHROPIC_DEFAULT_MAX_TOKENS = 16000;
 
 /** 模型服务返回的错误。message 是可以直接给用户看的中文，status 是 HTTP 状态码（网络层面的失败没有） */
 export class UpstreamError extends Error {
@@ -39,6 +39,29 @@ export const imageRejected = error => error instanceof UpstreamError && [400, 41
  * @returns {string} 错误说明
  */
 export const failureText = error => (typeof error === "string" ? error : (error?.message ?? String(error)));
+
+/** 连接被对方断开一类的瞬时错误（不含超时）：多半是复用了已经失效的空闲连接，重发一次就能通 */
+const DROPPED = /\bEOF\b|connection reset|broken pipe|socket hang up|stream closed|unexpected end/i;
+/** 剩下的时间不到这么多秒，就不重发了 */
+const MIN_RETRY_SECONDS = 10;
+
+/**
+ * 发请求。连接被对方断开、剩下的时间又够用时，自动重发一次（重发的超时是剩下的时间）。
+ * 不加 Connection: close：上游走 HTTP/2 时这是非法的头，而断掉的连接本来就已经被连接池丢掉了。
+ * @param {object} request 交给 fetch 的请求，timeout 单位是秒
+ * @param {() => number} [now] 当前毫秒时间，供测试注入
+ * @returns {Promise<object>} 响应
+ */
+export async function fetchWithRetry(request, now = Date.now) {
+	const started = now();
+	try {
+		return await fetch(request);
+	} catch (error) {
+		const left = Math.floor(((Number(request.timeout) || 0) * 1000 - (now() - started)) / 1000);
+		if (!DROPPED.test(failureText(error)) || left < MIN_RETRY_SECONDS) throw error;
+		return fetch({ ...request, timeout: left });
+	}
+}
 
 /**
  * 拼出接口地址。用户已经写到完整接口（以 path 结尾）时原样使用。
@@ -325,7 +348,7 @@ export function stripThinking(text) {
 }
 
 /**
- * 调用模型并返回完整回答。
+ * 调用模型并返回完整回答。连接被对方断开且时间够用时，会自动重发一次（见 fetchWithRetry）。
  * @param {object} cfg resolveConfig 的成功结果
  * @param {{role:string,parts:object[]}[]} messages 内部消息
  * @param {{maxTokens?:number,timeout?:number,tools?:object[],now?:Date,system?:string}} [options] 覆盖 cfg 里的 maxTokens / timeout（秒）、系统提示词（默认用 cfg.system，写作工具用自己的），可调用的工具，以及写进系统提示词的「当前时间」（默认取现在，测试时可以传入）
@@ -337,7 +360,7 @@ export async function callModel(cfg, messages, { maxTokens, timeout = cfg.timeou
 	const request = buildRequest(cfg, `${system}\n\n${describeNow(now)}`, messages, { ...(maxTokens !== undefined && { maxTokens }), tools });
 	let response;
 	try {
-		response = await fetch({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout, ...(cfg.policy && { policy: cfg.policy }) });
+		response = await fetchWithRetry({ url: request.url, method: "POST", headers: request.headers, body: request.body, timeout, ...(cfg.policy && { policy: cfg.policy }) });
 	} catch (error) {
 		throw new UpstreamError(`连不上模型服务：${failureText(error)}`);
 	}

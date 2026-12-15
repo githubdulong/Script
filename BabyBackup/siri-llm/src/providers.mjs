@@ -7,10 +7,12 @@ import { customProviderId, parseProviderId } from "./custom.mjs";
  * - format "anthropic"：Claude 的 Messages 接口（/messages）
  * - arg：模块参数的前缀，如 Grok → GrokKey / GrokModel
  * - vision：模型能否看图。为 false 时，图片会先被换成一句文字说明，避免模型瞎编
+ * - textOnly：能看图的服务商里，个别不能看图的型号（模型名匹配就当不能识图）
+ * - body：对话请求里固定带的额外参数，参数是模型名，返回 {} 表示不带
  * - site：响应里 continue_url 指向的网页（继续对话的入口）
  * - maxTokensField：设置「最多生成多少 token」时用的字段名，默认 max_tokens
- * - image：这家有 OpenAI 风格的画图接口（/images/generations）。model 是默认模型名，
- *   body(model) 返回各家需要额外带的参数。画图和对话共用同一家的密钥
+ * - image：这家有画图接口，一般是 OpenAI 风格的 /images/generations（Gemini 例外，走原生接口，见 image.mjs）。
+ *   model 是默认模型名，body(model) 返回各家需要额外带的参数。画图和对话共用同一家的密钥
  * - thirdParty：第三方中转（不是官方服务）。Claude 格式时认证头两种都带，见 llm.mjs 的 authHeaders
  *
  * 除了这里的内置服务商，还可以在设置面板里添加自定义服务商（见 custom.mjs），Provider 填 custom:<编号>。
@@ -21,10 +23,14 @@ export const PROVIDERS = {
 		arg: "Grok",
 		format: "openai",
 		baseURL: "https://api.x.ai/v1",
-		model: "grok-4",
+		model: "grok-4.7",
 		vision: true,
+		// 默认强度 high 很慢（官方示例 15 到 47 秒，low 只要 2 到 9 秒）；grok-4.3 到 4.7 都认 reasoning_effort
+		body: model => (/^grok-4\.[3-7]$/i.test(model) ? { reasoning_effort: "low" } : {}),
 		site: "https://grok.com",
-		image: { model: "grok-2-image" },
+		// max_tokens 已弃用；max_completion_tokens 只限可见的回答，不把推理算进去
+		maxTokensField: "max_completion_tokens",
+		image: { model: "grok-imagine-image-2.0" },
 	},
 	claude: { label: "Claude", arg: "Claude", format: "anthropic", baseURL: "https://api.anthropic.com/v1", model: "claude-sonnet-5-5", vision: true, site: "https://claude.ai" },
 	openai: {
@@ -32,24 +38,37 @@ export const PROVIDERS = {
 		arg: "OpenAI",
 		format: "openai",
 		baseURL: "https://api.openai.com/v1",
-		model: "gpt-5",
+		model: "gpt-6-luna",
 		vision: true,
+		// Chat Completions 里 GPT-6 系列只有 reasoning_effort 为 none 才能带工具（画图要用）；gpt-6.2-sol 等拒收 none，所以只给 luna 带
+		body: model => (/^gpt-6-luna$/i.test(model) ? { reasoning_effort: "none" } : {}),
 		site: "https://chatgpt.com",
 		maxTokensField: "max_completion_tokens",
 		// gpt-image 系列默认返回很大的 PNG，改成 JPEG 才放得进 Surge 的本地存储
-		image: { model: "gpt-image-1", body: model => (model.startsWith("gpt-image") ? { output_format: "jpeg" } : {}) },
+		image: { model: "gpt-image-2.6-flare", body: model => (model.startsWith("gpt-image") ? { output_format: "jpeg" } : {}) },
 	},
 	gemini: {
 		label: "Gemini",
 		arg: "Gemini",
 		format: "openai",
 		baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-		model: "gemini-2.5-flash",
+		model: "gemini-3.5-flash-lite",
 		vision: true,
 		site: "https://gemini.google.com",
-		image: { model: "imagen-3.0-generate-002", body: () => ({ response_format: "b64_json" }) },
+		image: { model: "gemini-nano-banana-3" },
 	},
-	deepseek: { label: "DeepSeek", arg: "DeepSeek", format: "openai", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat", vision: false, site: "https://chat.deepseek.com" },
+	deepseek: {
+		label: "DeepSeek",
+		arg: "DeepSeek",
+		format: "openai",
+		baseURL: "https://api.deepseek.com/v1",
+		model: "deepseek-flash",
+		vision: true,
+		textOnly: /^deepseek-v4-pro/i,
+		// 默认开思考，而带工具的请求要回传全部历史思考内容，否则 400；关掉思考，和原来的 deepseek-chat 一样
+		body: () => ({ thinking: { type: "disabled" } }),
+		site: "https://chat.deepseek.com",
+	},
 	// 地址、格式、模型名都由用户在模块参数里填
 	relay: { label: "中转", arg: "Relay", format: "openai", baseURL: "", model: "", vision: true, site: "", image: { model: "" }, thirdParty: true },
 };

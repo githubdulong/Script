@@ -5,6 +5,16 @@
 /** Azure OpenAI 没指定 api-version 时用的版本（正式发布的版本） */
 export const DEFAULT_AZURE_VERSION = "2024-10-21";
 
+/** Gemini 原生接口的地址前缀（画图用 :generateContent） */
+export const GEMINI_ROOT = "https://generativelanguage.googleapis.com/v1beta";
+
+/**
+ * 这个地址是不是 Google 的 Gemini 接口（官方的 OpenAI 兼容地址 …/v1beta/openai 也算）。
+ * @param {string} url 服务商地址
+ * @returns {boolean} 是 generativelanguage.googleapis.com 就返回 true
+ */
+export const isGeminiURL = url => /^https:\/\/generativelanguage\.googleapis\.com(?:[/:?#]|$)/i.test(url.trim());
+
 /**
  * 规范中转地址：必须以 http(s):// 开头；只写了域名时自动补 /v1。
  * @param {string} raw 用户填写的地址

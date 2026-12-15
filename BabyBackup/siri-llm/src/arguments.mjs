@@ -14,12 +14,13 @@ const official = id => {
 	];
 };
 
-const ON_OFF = ["1", "0"];
+/** 开关类参数的取值：1 开 0 关（Stash 的覆写参数里做成开关） */
+export const ON_OFF = ["1", "0"];
 
 /**
  * 模块参数表：名称、默认值、说明（desc 数组的每一项占一行）。
- * 模块文件里的 #!arguments、#!arguments-desc 和脚本的 argument 都由它生成，不会和代码对不上。
- * options 是只能从几个值里选的参数（Loon 的插件参数里做成下拉）。
+ * Surge 的 #!arguments、#!arguments-desc，Loon 的 [Argument]，Stash 的 arguments，还有各脚本的 argument 都由它生成，不会和代码对不上。
+ * options 是只能从几个值里选的参数（Loon 里做成下拉，Stash 里做成单选列表或开关）。
  */
 export const ARGUMENTS = [
 	{
@@ -42,7 +43,7 @@ export const ARGUMENTS = [
 	{ name: "SystemPrompt", value: "", desc: ["[通用] 系统提示词", "留空用内置的。", "里面不要出现英文双引号。"] },
 	{ name: "ComposePrompt", value: "", desc: ["[创作] 系统提示词", "写作工具里的「撰写」用。留空用内置的。", "里面不要出现英文双引号。", "输出格式的要求（正文加三条修改建议）会自动附在后面，不用写。"] },
 	{ name: "VisionPrompt", value: "", desc: ["[视觉智能] 系统提示词", "相机识图用。留空用内置的。", "里面不要出现英文双引号。"] },
-	{ name: "MaxTokens", value: "", desc: ["[通用] 回答最多多少 token", "留空由服务商决定（Claude 默认 4096）。"] },
+	{ name: "MaxTokens", value: "", desc: ["[通用] 回答最多多少 token", "留空由服务商决定（Claude 默认 16000）。"] },
 	{ name: "Timeout", value: "60", desc: ["[通用] 最多等多少秒", "要等模型写完才会显示，画图更慢。", "范围 10 到 110，默认 60。"] },
 	{ name: "Policy", value: "", desc: ["[通用] 请求模型时走哪个策略", "留空按你的规则自动选。", "连不上时，填你的代理策略组名称。"] },
 	{
