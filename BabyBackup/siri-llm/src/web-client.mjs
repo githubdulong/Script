@@ -76,15 +76,19 @@ export function client(boot) {
 		text: [["path", { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }], ["polyline", { points: "14 2 14 8 20 8" }], ["path", { d: "M16 13H8M16 17H8M10 9H8" }]],
 		toggle: [["rect", { x: 1, y: 5, width: 22, height: 14, rx: 7 }], ["circle", { cx: 16, cy: 12, r: 3 }]],
 		sliders: [["path", { d: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" }]],
-		message: [["path", { d: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" }]],
-		pen: [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" }]],
-		eye: [["path", { d: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" }], ["circle", { cx: 12, cy: 12, r: 3 }]],
-		user: [["path", { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }], ["circle", { cx: 12, cy: 7, r: 4 }]],
+		message: [["path", { "fill-rule": "evenodd", fill: "currentColor", stroke: "none", d: "M12 3.8c4.97 0 9 3.36 9 7.5 0 4.14-4.03 7.5-9 7.5-1.26 0-2.46-.22-3.55-.61L3.4 20.2l1.68-4.73A6.83 6.83 0 0 1 3 11.3c0-4.14 4.03-7.5 9-7.5Zm-3.4 6.35a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm3.4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm3.4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z" }]],
+		pen: [["path", { fill: "currentColor", stroke: "none", d: "M16.6 3.6l3.8 3.8-1.5 1.5-3.8-3.8 1.5-1.5ZM14.1 6.1l3.8 3.8-8.1 8.1-5.2 1.2 1.2-5.2 8.3-7.9ZM11.5 18.7h8a.95.95 0 0 1 0 1.9h-8a.95.95 0 0 1 0-1.9Z" }]],
+		eye: [["path", { "fill-rule": "evenodd", fill: "currentColor", stroke: "none", d: "M2 12C5.5 5.5 18.5 5.5 22 12 18.5 18.5 5.5 18.5 2 12Zm10-3.9a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8Zm0 1.8a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2Z" }]],
+		user: [["circle", { cx: 12, cy: 7.8, r: 4, fill: "currentColor", stroke: "none" }], ["path", { fill: "currentColor", stroke: "none", d: "M12 13.4c4.4 0 7.8 1.8 7.8 5.2 0 .9-.7 1.6-1.6 1.6H5.8c-.9 0-1.6-.7-1.6-1.6 0-3.4 3.4-5.2 7.8-5.2Z" }]],
+		model_gemini: [["path", { fill: "currentColor", stroke: "none", d: "M12 .9C12 8.7 8.7 12 .9 12 8.7 12 12 15.3 12 23.1 12 15.3 15.3 12 23.1 12 15.3 12 12 8.7 12 .9Z" }]],
+		model_openai: [["path", { "stroke-width": 1.92, d: "M9.15 13.65L9.15 6.81A4.28 4.28 0 0 1 17.53 5.63M9.15 10.35L15.07 6.94A4.28 4.28 0 0 1 20.28 13.61M12 8.71L17.92 12.13A4.28 4.28 0 0 1 14.75 19.98M14.85 10.35L14.85 17.19A4.28 4.28 0 0 1 6.47 18.37M14.85 13.65L8.93 17.06A4.28 4.28 0 0 1 3.72 10.39M12 15.29L6.08 11.87A4.28 4.28 0 0 1 9.25 4.02" }]],
+		model_claude: [["circle", { cx: 12, cy: 12, r: 2.55, fill: "currentColor", stroke: "none" }], ["path", { "stroke-width": 2.05, d: "M12 10.3L12 1.3M12.82 10.51L16.22 4.39M13.44 11.1L20.9 6.44M13.7 11.91L20.49 11.56M13.53 12.75L21.53 16.65M12.93 13.43L16.79 19.38M12.06 13.7L12.37 22.69M11.2 13.5L7.96 19.59M10.57 12.93L3.19 17.72M10.3 12.06L3.31 12.3M10.5 11.2L2.82 7.12M11.12 10.54L7.57 4.63" }]],
+		model_grok: [["path", { "stroke-width": 2.22, d: "M5.36 16.65A8.1 8.1 0 0 1 16.41 5.21M18.64 7.35A8.1 8.1 0 0 1 7.59 18.79" }], ["path", { fill: "currentColor", stroke: "none", d: "M2.1 21.9L11.02 11.22 21.9 2.1 12.98 12.78Z" }]],
+		model_deepseek: [["path", { "fill-rule": "evenodd", fill: "currentColor", stroke: "none", d: "M8.47 9.83C10.63 5.27 15.99 3.68 20.32 5.73C23.29 7.21 23.74 10.75 21.92 13.71C19.64 17.36 14.62 18.73 10.29 17.13C7.1 15.88 4.93 13.25 4.13 10.06C2.77 10.97 1.4 11.2 0.6 10.52C1.28 8.69 2.65 7.55 4.13 7.33C3.22 5.73 2.99 4.13 3.56 2.88C5.27 3.56 6.3 5.16 6.41 7.1C6.53 8.69 7.33 9.95 8.47 9.83ZM14.39 16.45C13.48 19.41 11.43 21.01 9.49 21.12C10.4 19.18 11.2 17.59 11.66 15.99ZM9.93 13.68L10.82 14.36L11.78 14.93L12.79 15.36L13.85 15.66L14.93 15.82L16.03 15.83L17.12 15.69L18.19 15.41L19.23 14.98L20.22 14.43L21.16 13.75L22.04 12.95L21.79 12.64L20.81 13.22L19.83 13.68L18.85 14.03L17.88 14.29L16.91 14.46L15.95 14.55L15 14.56L14.05 14.49L13.09 14.34L12.12 14.09L11.16 13.74L10.2 13.29ZM18.73 8.01a1.14 1.14 0 1 0 0 2.28 1.14 1.14 0 0 0 0 -2.28Z" }]],
+		model_generic: [["polyline", { points: "4.2 6.8 10.6 12 4.2 17.2", "stroke-width": 2.6 }], ["line", { x1: 12.6, y1: 17.2, x2: 20, y2: 17.2, "stroke-width": 2.6 }]],
 		alert: [["path", { d: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" }], ["path", { d: "M12 9v4M12 17h.01" }]],
 		chevron: [["polyline", { points: "9 18 15 12 9 6" }]],
-		image: [["rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ["circle", { cx: 8.5, cy: 8.5, r: 1.5 }], ["polyline", { points: "21 15 16 10 5 21" }]],
 		bolt: [["polygon", { points: "13 2 3 14 12 14 11 22 21 10 12 10 13 2" }]],
-		play: [["polygon", { points: "5 3 19 12 5 21 5 3" }]],
 	};
 
 	/** 画一个图标。size 是边长（像素） */
@@ -93,7 +97,7 @@ export function client(boot) {
 
 	/** 细长的进度条：宽度写成百分比，放在 SVG 的属性里 */
 	const meter = (percent, tone) =>
-		svg("svg", { width: "100%", height: 6, class: "meter", role: "img", "aria-label": "成功率 " + percent + "%" }, svg("rect", { class: "track", width: "100%", height: 6, rx: 3 }), svg("rect", { class: "fill " + tone, width: percent + "%", height: 6, rx: 3 }));
+		svg("svg", { width: "100%", height: 4, class: "meter", role: "img", "aria-label": "成功率 " + percent + "%" }, svg("rect", { class: "track", width: "100%", height: 4, rx: 2 }), svg("rect", { class: "fill " + tone, width: percent + "%", height: 4, rx: 2 }));
 
 	/**
 	 * 调用 Surge 里的接口。永远不会抛出：失败时返回 { ok: false, error }。
@@ -172,12 +176,46 @@ export function client(boot) {
 	const staticRow = (title, value, tone) => row(label(title), h("span", { class: "value " + (tone || "") }, value));
 	const wait = text => h("div", { class: "row wait" }, h("span", { class: "spin" }), text);
 	const badge = (text, tone) => h("span", { class: "badge " + (tone || "") }, text);
-	const chip = (name, tone) => h("span", { class: "chip " + (tone || "") }, icon(name, 20));
+	const readAttr = (selector, attr) => document.querySelector?.(selector)?.getAttribute(attr) || "";
+	const brandIcons = (() => {
+		const light = readAttr('link[rel="icon"][media*="light"]', "href") || readAttr('link[rel="icon"]', "href");
+		const dark = readAttr('link[rel="icon"][media*="dark"]', "href") || light;
+		return light ? { light, dark } : null;
+	})();
+	const picture = (pair, cls) =>
+		h(
+			"picture",
+			{ class: cls },
+			h("source", { media: "(prefers-color-scheme: dark)", srcset: pair.dark }),
+			h("img", { src: pair.light, alt: "" }),
+		);
+	const MODEL_BUILTINS = new Set(["gemini", "openai", "claude", "grok", "deepseek"]);
+	const MODEL_RULES = [
+		["gemini", /gemini|gemma|imagen|veo|learnlm/i],
+		["claude", /claude|anthropic/i],
+		["grok", /grok|\bx\.ai\b|\bxai\b/i],
+		["deepseek", /deepseek/i],
+		["openai", /\bgpt|chatgpt|openai|\bo[134](?:[-_]|$)|dall-e/i],
+	];
+	const resolveModelKey = (item, config) => {
+		if (item && !item.relay && !item.custom && !item.missing && MODEL_BUILTINS.has(item.id)) return item.id;
+		const url = item?.relay ? saved("RelayURL") : item?.custom ? saved(fieldName(item.cid, "URL")) : "";
+		const text = [config?.model, config?.label, item?.label, url].filter(Boolean).join(" ");
+		for (const [key, pattern] of MODEL_RULES) {
+			if (pattern.test(text)) return key;
+		}
+		return "generic";
+	};
+	const chip = (name, tone) => h("span", { class: "chip" + (tone ? " " + tone : ""), "data-icon": name }, icon(name, 22));
+	const modelChip = (item, config) => {
+		const key = resolveModelKey(item, config);
+		return h("span", { class: "chip", "data-model": key }, icon("model_" + key, 33));
+	};
 	const linkButton = (text, onclick) => h("button", { type: "button", class: "link", onclick }, text);
 
-	/** 按钮。primary 是主要操作（实心），danger 是危险操作（红色），small 是小号 */
-	const button = ({ text, onclick, primary, danger, small, disabled, busy, glyph }) =>
-		h("button", { type: "button", class: "btn" + (primary ? " primary" : "") + (danger ? " danger" : "") + (small ? " small" : ""), disabled: Boolean(disabled || busy), onclick }, busy ? h("span", { class: "spin" }) : glyph ? icon(glyph, 16) : null, text);
+	/** 按钮。primary 是主要操作（实心），danger 是危险操作（红色），small 是小号；加载转圈时附加 iconic 类让文字保持正中不跳动 */
+	const button = ({ text, onclick, primary, danger, small, disabled, busy }) =>
+		h("button", { type: "button", class: "btn" + (primary ? " primary" : "") + (danger ? " danger" : "") + (small ? " small" : "") + (busy ? " iconic" : ""), disabled: Boolean(disabled || busy), onclick }, busy ? h("span", { class: "spin" }) : null, text);
 
 	/** 一行按钮 */
 	const actionRow = (...buttons) => h("div", { class: "row actions" }, ...buttons);
@@ -335,10 +373,10 @@ export function client(boot) {
 		if (status.test) rows.push(staticRow("最近测试", status.test, status.testOk ? "good" : "bad"));
 		return card(
 			{},
-			h("div", { class: "hero" }, chip("cpu"), grow(h("p", { class: "eyebrow" }, config.label || "还没选好服务商"), h("p", { class: "big" }, config.model || "没有模型")), badge(config.ok ? "已就绪" : "未配置", config.ok ? "good" : "bad")),
+			h("div", { class: "hero" }, modelChip(item, config), grow(h("p", { class: "eyebrow" }, config.label || "还没选好服务商"), h("p", { class: "big" }, config.model || "没有模型")), badge(config.ok ? "已就绪" : "未配置", config.ok ? "good" : "bad")),
 			config.ok ? null : h("div", { class: "banner bad" }, icon("alert", 18), h("span", {}, config.error)),
 			list(rows),
-			actionRow(button({ text: "测试连接", primary: true, busy: ui.testBusy, glyph: "play", onclick: runTest }), button({ text: "模型设置", onclick: () => go("models") })),
+			actionRow(button({ text: "测试连接", primary: true, busy: ui.testBusy, onclick: runTest }), button({ text: "模型设置", onclick: () => go("models") })),
 			ui.testBusy ? wait("正在等待模型回答，最多 50 秒。") : ui.testResult ? testResultRow(ui.testResult) : null,
 		);
 	};
@@ -363,7 +401,7 @@ export function client(boot) {
 
 	const takeoverCard = () =>
 		card(
-			{ title: "接管状态", hint: "哪些请求交给你的模型，哪些仍交给千问。", action: linkButton("管理", () => go("features")) },
+			{ title: "接管状态", action: linkButton("管理", () => go("features")) },
 			list(view.features.map(item => row(chip(FEATURE_ICON[item.id], item.enabled ? "" : "muted"), grow(label(item.name)), badge(item.enabled ? "已开启" : "已关闭", item.enabled ? "good" : "")))),
 		);
 
@@ -391,7 +429,7 @@ export function client(boot) {
 	// ---------- 模型页 ----------
 
 	const ADD = "__add__";
-	const MODEL_HINT = "Siri 对话、写作工具、视觉智能都用这里选的模型。";
+	const MODEL_HINT = "";
 
 	/** 下拉框里要有的选项：内置的和自定义的；当前值指着一份已经删掉的自定义服务商时，补一项「已删除」，免得显示成一串编号 */
 	const providerOptions = (name, first) => {
@@ -528,10 +566,10 @@ export function client(boot) {
 
 	const testCard = () =>
 		card(
-			{ title: "测试连接", hint: "用上面还没保存的设置问一句，看通不通。" },
+			{ title: "测试连接", hint: "直接试用上方未保存的设置。" },
 			list([
 				areaRow({ value: ui.testText, placeholder: "问点什么，不填就问「只回复：pong」", rows: 2, oninput: event => (ui.testText = event.target.value) }),
-				actionRow(button({ text: "发送测试", primary: true, busy: ui.testBusy, glyph: "play", onclick: runTest })),
+				actionRow(button({ text: "发送测试", primary: true, busy: ui.testBusy, onclick: runTest })),
 				ui.testBusy ? wait("正在等待模型回答，最多 50 秒。") : ui.testResult ? testResultRow(ui.testResult) : null,
 			]),
 			foot("会带上 Siri 对话的系统提示词。"),
@@ -545,7 +583,7 @@ export function client(boot) {
 			rows.push(textRow({ title: "模型", name: "ImageModel", placeholder: item.image.model || "必填", after: linkButton("选择", () => pickModel("image")) }));
 			if (item.id !== chat.id) rows.push(secretRow("密钥", item), clearKeyRow(item, "image"));
 			rows.push(areaRow({ value: ui.drawText, placeholder: "画什么，不填就画一只小企鹅", rows: 2, oninput: event => (ui.drawText = event.target.value) }));
-			rows.push(actionRow(button({ text: "画一张试试", primary: true, busy: ui.drawBusy, glyph: "image", onclick: runDraw })));
+			rows.push(actionRow(button({ text: "画一张试试", primary: true, busy: ui.drawBusy, onclick: runDraw })));
 			if (ui.drawBusy) rows.push(wait("正在等待画图，最多 55 秒。"));
 			else if (ui.drawResult) {
 				const result = ui.drawResult;
@@ -554,7 +592,7 @@ export function client(boot) {
 			}
 		}
 		const same = item && item.id === chat.id ? "和对话用的是同一把密钥。\n" : "";
-		return group("绘图", rows, item ? same + "对话模型需要支持工具调用，才能自己决定要不要画图。\n图片要小于 9 MB。" : "选一家，就能让 Siri 画图。\n画图和对话用同一家的密钥。", "Siri 对话里让它画图时用。");
+		return group("绘图", rows, item ? same + "对话模型需要支持工具调用，才能自己决定要不要画图。\n图片要小于 9 MB。" : "选一家，就能让 Siri 画图。\n画图和对话用同一家的密钥。");
 	};
 
 	// ---------- 提示词页 ----------
@@ -684,59 +722,29 @@ export function client(boot) {
 
 	// 没有 siriGlass（旧页面、测试）就不显示「外观」
 	const glassApi = () => (typeof siriGlass === "undefined" ? null : siriGlass);
-	const LOOK_SLIDERS = [
-		{ key: "depth", title: "深度", step: 0.01 },
-		{ key: "bend", title: "弯曲度", step: 0.05 },
-		{ key: "dispersion", title: "色散", step: 0.05 },
-		{ key: "zoom", title: "缩放", step: 0.01 },
-		{ key: "frost", title: "磨砂", step: 0.01 },
-	];
-
-	// 拖动时只更新数字和填充，不重画整张卡片（重画会打断拖动）
-	const sliderRow = ({ key, title, step }, api, look) => {
-		const [low, high] = api.ranges()[key];
-		const output = h("span", { class: "value" }, look[key].toFixed(2));
-		const paint = value => input.style?.setProperty("--p", ((value - low) / (high - low)) * 100 + "%");
-		const input = h("input", {
-			type: "range",
-			min: low,
-			max: high,
-			step,
-			"aria-label": title,
-			disabled: !look.on,
-			oninput: () => {
-				const value = Number(input.value);
-				api.set({ [key]: value });
-				output.textContent = value.toFixed(2);
-				paint(value);
-			},
-			value: look[key],
-		});
-		paint(look[key]);
-		return h("div", { class: "row block slider" }, h("div", { class: "slider-head" }, label(title), output), input);
-	};
 
 	const lookCard = () => {
 		const api = glassApi();
 		if (!api) return null;
-		if (api.supported() === false) return card({ title: "外观" }, foot(["玻璃折射用不了，现在用的是普通毛玻璃。", api.failure() ? "原因：" + api.failure() : ""].filter(Boolean).join("\n")));
-		const look = api.look();
-		const flip = (key, name) =>
-			row(
-				grow(label(name)),
-				switchControl(look[key], name, next => {
-					api.set({ [key]: next });
+		const minimal = api.look().theme === "minimal";
+		const themeRow = row(
+			label("主题"),
+			segmented(
+				[
+					{ value: "glass", label: "高斯模糊" },
+					{ value: "minimal", label: "简约" },
+				],
+				minimal ? "minimal" : "glass",
+				pick => {
+					api.set({ theme: pick });
 					renderOne("look");
-				}),
-			);
-		const reset = () => {
-			api.reset();
-			renderOne("look");
-		};
+				},
+			),
+		);
 		return card(
-			{ title: "外观", hint: "调玻璃的样子，马上看得到。" },
-			list([flip("on", "玻璃折射"), flip("motion", "动态背景"), ...LOOK_SLIDERS.map(item => sliderRow(item, api, look)), actionRow(button({ text: "恢复默认", onclick: reset }))]),
-			foot("深度、弯曲度、色散、缩放、磨砂要先打开「玻璃折射」。\n动态背景会让色块一直飘，更费电。\n这些只改外观，存在这台手机的浏览器里。"),
+			{ title: "外观" },
+			list([themeRow]),
+			foot(minimal ? "简约主题使用纯色分组卡片并关闭背景动效，更省电。\n保存在当前浏览器，浅色与深色跟随系统。" : "高斯模糊主题使用半透明磨砂卡片与柔光动态背景。\n保存在当前浏览器，浅色与深色跟随系统。"),
 		);
 	};
 
@@ -760,7 +768,7 @@ export function client(boot) {
 		return BUILDERS[id]();
 	};
 
-	const logo = () => h("span", { class: "logo" }, icon("bolt", 20));
+	const logo = () => (brandIcons ? picture(brandIcons, "logo") : h("span", { class: "logo" }, icon("bolt", 20)));
 
 	/** 右上角的状态：没配好 / 接管项有关着的 / 运行中 */
 	const statusPill = () => {
@@ -1137,13 +1145,5 @@ export function client(boot) {
 		renderAll();
 		syncBar();
 		refreshBalance();
-		// 中途画不了时，「外观」卡片换成说明
-		const glass = glassApi();
-		let drawable = glass?.supported();
-		glass?.subscribe(() => {
-			if (glass.supported() === drawable) return;
-			drawable = glass.supported();
-			renderOne("look");
-		});
 	})();
 }

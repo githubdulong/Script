@@ -165,7 +165,7 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	assert.deepEqual([grok.ok, grok.provider, grok.baseURL, grok.key, grok.model, grok.extra], [true, "grok", "https://api.x.ai/v1", "g", "grok-imagine-image-2.0", {}]);
 
 	const gpt = resolveConfig({ ...chat, ImageProvider: "gpt" }).image;
-	assert.deepEqual([gpt.provider, gpt.label, gpt.key, gpt.model, gpt.extra], ["openai", "GPT", "o", "gpt-image-2.6-flare", { output_format: "jpeg" }]);
+	assert.deepEqual([gpt.provider, gpt.label, gpt.key, gpt.model, gpt.extra], ["openai", "ChatGPT", "o", "gpt-image-2.6-flare", { output_format: "jpeg" }]);
 	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "gpt-image-2.5-sunburst" }).image.extra, { output_format: "jpeg" });
 	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "some-other-image" }).image.extra, {}, "不是 gpt-image 系列就不带 output_format");
 
@@ -199,7 +199,7 @@ test("画图配置：用中转画图时地址和模型名必填，密钥可以�
 test("画图配置有问题时不影响对话，只在 image 里说明原因", () => {
 	const noKey = resolveConfig({ GrokKey: "g", ImageProvider: "openai" });
 	assert.equal(noKey.ok, true);
-	assert.deepEqual([noKey.image.ok, noKey.image.label], [false, "GPT"]);
+	assert.deepEqual([noKey.image.ok, noKey.image.label], [false, "ChatGPT"]);
 	assert.match(noKey.image.error, /OpenAIKey/);
 	const unknown = resolveConfig({ GrokKey: "g", ImageProvider: "claude" }).image;
 	assert.equal(unknown.ok, false);
@@ -239,7 +239,7 @@ test("resolveImageConfig：只看绘图配置，对话配置没配好也能得�
 	assert.equal(resolveImageConfig({}), null);
 	assert.equal(resolveImageConfig({ ImageProvider: "" }), null);
 	assert.deepEqual(resolveImageConfig({ ImageProvider: "grok", GrokKey: "xai-abcdefghijkl" }), resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" }).image);
-	assert.deepEqual(resolveImageConfig({ ImageProvider: "openai" }), { ok: false, error: "GPT 的密钥（OpenAIKey）没填，画图要用它。", label: "GPT" });
+	assert.deepEqual(resolveImageConfig({ ImageProvider: "openai" }), { ok: false, error: "ChatGPT 的密钥（OpenAIKey）没填，画图要用它。", label: "ChatGPT" });
 	assert.match(resolveImageConfig({ ImageProvider: "claude" }).error, /ImageProvider 填得不对/);
 	// 对话配置没配好（默认的 Grok 没有密钥）时，resolveConfig 拿不到 image，这个函数可以
 	const args = { ImageProvider: "relay", RelayURL: "https://a.com", ImageModel: "i" };

@@ -41,8 +41,8 @@ test("renderPanelPage：一个空的容器 + 一段脚本；脚本就是网页�
 	assert.ok(html.includes('<div id="app"></div>') && html.includes('<div id="layer"></div>'));
 	assert.ok(html.includes('content="width=device-width,initial-scale=1,viewport-fit=cover"'), "适配刘海和底部横条");
 	assert.ok(html.includes('<meta name="color-scheme" content="light dark">'));
-	assert.ok(html.includes('<link rel="icon" href="data:,">'), "不去请求 favicon");
-	for (const meta of ['<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="mobile-web-app-capable" content="yes">', '<meta name="apple-mobile-web-app-title" content="Siri 大模型">', '<meta name="apple-mobile-web-app-status-bar-style" content="default">', '<meta name="format-detection" content="telephone=no">', '<meta name="theme-color" content="#e9edfb" media="(prefers-color-scheme: light)">', '<meta name="theme-color" content="#080a14" media="(prefers-color-scheme: dark)">']) {
+	assert.ok(html.includes('<link rel="icon" type="image/png" media="(prefers-color-scheme: light)" href="data:image/png;base64,') && html.includes('<link rel="icon" type="image/png" media="(prefers-color-scheme: dark)" href="data:image/png;base64,') && html.includes('<link rel="apple-touch-icon" href="data:image/png;base64,'), "浅深双模式网页图标与主屏图标");
+	for (const meta of ['<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="mobile-web-app-capable" content="yes">', '<meta name="apple-mobile-web-app-title" content="Siri 大模型">', '<meta name="apple-mobile-web-app-status-bar-style" content="default">', '<meta name="format-detection" content="telephone=no">', '<meta name="theme-color" content="#eef2f6">', '<meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)">', '<meta name="theme-color" content="#0f131a" media="(prefers-color-scheme: dark)">']) {
 		assert.ok(html.includes(meta), `像应用一样的网页：缺少 ${meta}`);
 	}
 	assert.equal(html.split("<script").length - 1, 2, "两段脚本：玻璃折射、网页端程序");
@@ -69,11 +69,11 @@ test("renderPanelPage：令牌只能是十六进制，别的一律拒绝（不�
 
 test("renderNoticePage：有标志和大标题；标题和正文里的网页代码会被转义；多行正文用换行连接；没有脚本", () => {
 	const html = renderNoticePage({ heading: "<b>标题</b>", lines: ["<img src=x onerror=alert(1)>", "第二行 & 第三行"], nonce: NONCE });
-	assert.ok(!html.includes("<img") && !html.includes("<b>"));
+	assert.ok(!html.includes("<img src=x") && !html.includes("<b>"));
 	assert.ok(html.includes("<h1>&lt;b&gt;标题&lt;/b&gt;</h1>"));
 	assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;\n第二行 &amp; 第三行"));
 	assert.ok(!html.includes("<script"));
-	assert.ok(html.includes('<main class="notice">') && html.includes('<span class="logo"><svg '), "有标志");
+	assert.ok(html.includes('<main class="notice">') && html.includes('<picture class="logo"><source media="(prefers-color-scheme: dark)"'), "有深浅自适应标志");
 });
 
 test("样式：不引用任何外部资源，支持深色模式和刘海屏的安全区域", () => {

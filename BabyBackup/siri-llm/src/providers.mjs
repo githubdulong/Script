@@ -34,7 +34,7 @@ export const PROVIDERS = {
 	},
 	claude: { label: "Claude", arg: "Claude", format: "anthropic", baseURL: "https://api.anthropic.com/v1", model: "claude-sonnet-5-5", vision: true, site: "https://claude.ai" },
 	openai: {
-		label: "GPT",
+		label: "ChatGPT",
 		arg: "OpenAI",
 		format: "openai",
 		baseURL: "https://api.openai.com/v1",

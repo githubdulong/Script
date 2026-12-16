@@ -324,7 +324,7 @@ test("对话模型：中转多出「地址」「接口格式」；换服务商�
 	assert.equal(panel.value("对话模型", "服务商"), "Grok");
 	assert.deepEqual(
 		panel.select("对话模型", "服务商").children.map(option => option.textContent),
-		["Grok", "Claude", "GPT", "Gemini", "DeepSeek", "中转", "+ 添加服务商……"],
+		["Grok", "Claude", "ChatGPT", "Gemini", "DeepSeek", "中转", "+ 添加服务商……"],
 	);
 	// 换回去，草稿就空了
 	panel.choose(panel.select("对话模型", "服务商"), "relay");
@@ -541,7 +541,7 @@ test("绘图：没选服务商时只有一行；选了才出现模型、测试�
 	assert.equal(panel.value("绘图", "服务商"), "不画图");
 	assert.deepEqual(
 		panel.select("绘图", "服务商").children.map(option => option.textContent),
-		["不画图", "Grok", "GPT", "Gemini", "中转"],
+		["不画图", "Grok", "ChatGPT", "Gemini", "中转"],
 		"只列能画图的",
 	);
 

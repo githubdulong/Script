@@ -141,7 +141,7 @@ test("同一个模板添加几次：名字重复就加序号（二、三……�
 	assert.equal(readSettings().CustomIds.split(",").length, 3);
 	assert.deepEqual(
 		panel.select(CARD, "服务商").children.map(option => option.textContent),
-		["Grok", "Claude", "GPT", "Gemini", "DeepSeek", "中转", "OpenAI 兼容", "OpenAI 兼容 2", "OpenAI 兼容 3", "+ 添加服务商……"],
+		["Grok", "Claude", "ChatGPT", "Gemini", "DeepSeek", "中转", "OpenAI 兼容", "OpenAI 兼容 2", "OpenAI 兼容 3", "+ 添加服务商……"],
 		"内置的在前，自定义的按添加顺序，最后是「添加」",
 	);
 });
@@ -302,7 +302,7 @@ test("删除已经保存的：只改草稿，点「放弃」能恢复，点「�
 	assert.ok(!panel.dump().includes("delete-me"));
 	assert.deepEqual(
 		panel.select(CARD, "服务商").children.map(option => option.textContent),
-		["Grok", "Claude", "GPT", "Gemini", "DeepSeek", "中转", "+ 添加服务商……"],
+		["Grok", "Claude", "ChatGPT", "Gemini", "DeepSeek", "中转", "+ 添加服务商……"],
 	);
 });
 
@@ -359,7 +359,7 @@ test("绘图：OpenAI 兼容和 Responses 格式的自定义服务商能选来�
 	for (const name of ["OpenAI 兼容", "Claude 格式", "Azure OpenAI", "OpenAI Responses"]) await addFrom(panel, name);
 	assert.deepEqual(
 		panel.select("绘图", "服务商").children.map(option => option.textContent),
-		["不画图", "Grok", "GPT", "Gemini", "中转", "OpenAI 兼容", "OpenAI Responses"],
+		["不画图", "Grok", "ChatGPT", "Gemini", "中转", "OpenAI 兼容", "OpenAI Responses"],
 	);
 });
 
@@ -497,7 +497,7 @@ test("维护：恢复为模块参数时自定义服务商保留，服务商退�
 	assert.equal(panel.input("通用", "最多等待（秒）").value, "60");
 	assert.deepEqual(
 		panel.select(CARD, "服务商").children.map(option => option.textContent),
-		["Grok", "Claude", "GPT", "Gemini", "DeepSeek", "中转", "Groq", "+ 添加服务商……"],
+		["Grok", "Claude", "ChatGPT", "Gemini", "DeepSeek", "中转", "Groq", "+ 添加服务商……"],
 		"自定义服务商还在",
 	);
 	assert.match(panel.section("维护").querySelector(".foot").textContent, /还没有在面板里保存过设置，现在用的都是模块参数。\n另有 1 个自定义服务商，恢复时会保留。/);
