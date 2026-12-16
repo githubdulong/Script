@@ -1,0 +1,10 @@
+#!name=Siri Kimi (Shadowrocket)
+#!desc=仅文字问答。须先在本地保存 SiriKimi.js，再通过编辑参数配置密钥。
+#!arguments=KimiKey:CHANGE_ME
+#!arguments-desc=KimiKey: Kimi 开放平台密钥，仅填写密钥本身
+
+[Script]
+SiriKimi = type=http-request, pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?$, requires-body=1, max-size=4194304, timeout=60, engine=webview, script-path=SiriKimi.js, argument={{{KimiKey}}}
+
+[MITM]
+hostname = %APPEND% prod-yabuli.qianwen.com
