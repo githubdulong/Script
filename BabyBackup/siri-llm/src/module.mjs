@@ -212,3 +212,36 @@ export function renderStash({ version, date, scriptBase = "" }) {
 		"",
 	].join("\n");
 }
+
+/**
+ * 生成 Shadowrocket 模块（.sgmodule）的文本。
+ * 剥离 Surge 专属的 [Panel]、engine=webview、#!arguments 和 argument=；参数采用紧凑无空格写法、script-path 紧跟 pattern、requires-body=true。
+ * 设置都在网页设置面板里改。
+ * @param {{version:string,date:string,scriptBase?:string}} options scriptBase 同 renderModule
+ * @returns {string} 模块文件内容
+ */
+export function renderShadowrocket({ version, date, scriptBase = "" }) {
+	const at = scriptUrl(scriptBase);
+	const icon = iconUrl(scriptBase);
+	const scripts = HOOKS.map(({ name, pattern, body, binary, timeout }) => {
+		const options = ["type=http-request", `pattern=${pattern}`, `script-path=${at(name)}`, ...(body ? ["requires-body=true", `max-size=${body}`] : []), ...(binary ? ["binary-body-mode=1"] : []), `timeout=${timeout}`];
+		return `SiriLLM.${name} = ${options.join(",")}`;
+	});
+	return [
+		`#!name=${NAME}`,
+		`#!desc=${WHAT}${MODELS}密钥和模型名在设置面板里填写：iOS 设置 > 千问 > 反馈与申诉。`,
+		`#!author=${AUTHOR}`,
+		"#!system=ios",
+		"#!category=AI",
+		`#!version=${version}`,
+		`#!date=${date}`,
+		...(icon ? [`#!icon=${icon}`] : []),
+		"",
+		"[Script]",
+		...scripts,
+		"",
+		"[MITM]",
+		`hostname = %APPEND% ${HOSTS.join(", ")}`,
+		"",
+	].join("\n");
+}

@@ -2,7 +2,7 @@
 #!desc = 把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。\n支持 Grok / Claude / ChatGPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。\n密钥和模型名可以在模块参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。\n状态看 Surge 的面板。
 #!author = baby
 #!category = AI
-#!date = 2026-12-16 12:45:57
+#!date = 2026-12-16 13:58:33
 #!icon = https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png
 #!version = 1.6.2
 #!arguments = Provider:"grok",GrokKey:"",GrokModel:"grok-4.7",ClaudeKey:"",ClaudeModel:"claude-sonnet-5-5",OpenAIKey:"",OpenAIModel:"gpt-6-luna",GeminiKey:"",GeminiModel:"gemini-3.5-flash-lite",DeepSeekKey:"",DeepSeekModel:"deepseek-flash",RelayURL:"",RelayKey:"",RelayModel:"",RelayFormat:"openai",ImageProvider:"",ImageModel:"",SystemPrompt:"",ComposePrompt:"",VisionPrompt:"",MaxTokens:"",Timeout:"60",Policy:"",AccountText:"{model} · {balance}",EnableChat:"1",EnableCompose:"1",EnableVision:"1",EnableAccount:"1",LogLevel:"WARN"

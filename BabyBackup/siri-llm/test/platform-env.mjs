@@ -120,3 +120,14 @@ export const createStash = () =>
 			return true;
 		},
 	}));
+
+/** Shadowrocket：有 $rocket，没有 $environment；$persistentStore 没有删除接口，写入的值必须是字符串，读不到时给 null */
+export const createShadowrocket = () =>
+	derive({ $rocket: "2.2.62", $script: { name: "test", type: "http-request", startTime: new Date() } }, store => ({
+		read: key => store.get(key) ?? null,
+		write: (value, key) => {
+			if (typeof value !== "string") return false;
+			store.set(key, value);
+			return true;
+		},
+	}));

@@ -17,18 +17,22 @@ export { time } from "@nsnanocat/util/lib/time.mjs";
 export { wait } from "@nsnanocat/util/lib/wait.mjs";
 export { Console } from "@nsnanocat/util/polyfill/Console.mjs";
 
-/** util 的 Storage 在 Loon、Stash 上删不掉键：Loon 写 undefined 就是删除，Stash 只能写成空串（读取的地方都认空值） */
+/** util 的 Storage 在 Loon、Stash、Shadowrocket 上删不掉键：Loon 写 undefined 就是删除，Stash 和 Shadowrocket 只能写成空串（读取的地方都认空值） */
 export class Storage extends BaseStorage {
 	static removeItem(keyName) {
 		if (keyName.startsWith("@")) return super.removeItem(keyName);
 		if ($app === "Loon") return globalThis.$persistentStore.write(undefined, keyName);
-		if ($app === "Stash") return globalThis.$persistentStore.write("", keyName);
+		if ($app === "Stash" || $app === "Shadowrocket") return globalThis.$persistentStore.write("", keyName);
 		return super.removeItem(keyName);
 	}
 }
 
-/** util 的 fetch；Quantumult X 要字节（binary-mode）时它会丢掉 bodyBytes，这里直接调 $task.fetch 取 */
+/** util 的 fetch；Shadowrocket 会把 policy 写成无效的 X-Surge-Proxy 请求头，这里去掉；Quantumult X 要字节（binary-mode）时它会丢掉 bodyBytes，直接调 $task.fetch 取 */
 export function fetch(request) {
+	if ($app === "Shadowrocket" && request.policy) {
+		const { policy: _, ...rest } = request;
+		return baseFetch(rest);
+	}
 	if ($app !== "Quantumult X" || !request["binary-mode"]) return baseFetch(request);
 	const { url, method = "GET", headers, policy, timeout = 5 } = request;
 	return Promise.race([

@@ -7,10 +7,10 @@ import { bundleOptions } from "../bundle-options.mjs";
 import { bytesToBase64 } from "../src/bytes.mjs";
 import { ENTRY_PATH, OAUTH_HOST, PANEL_PATH, SIRI_HOST } from "../src/constants.mjs";
 import { fakePng, joinDeltas, parseFrames, reply, siriBody, startFakeProvider, startUpstream } from "./helpers.mjs";
-import { createLoon, createQuantumultX, createStash } from "./platform-env.mjs";
+import { createLoon, createQuantumultX, createShadowrocket, createStash } from "./platform-env.mjs";
 
 /**
- * 在 Quantumult X、Loon、Stash 的模拟环境里跑最终打包出来的脚本（和 bundle.test.mjs 一样用发布的文件，不用源码）。
+ * 在 Quantumult X、Loon、Stash、Shadowrocket 的模拟环境里跑最终打包出来的脚本（和 bundle.test.mjs 一样用发布的文件，不用源码）。
  * 模拟环境只有各自工具的全局变量；只验证脚本和各工具文档里写的接口对得上，不等于真机验证。
  */
 const { outputFiles } = await build({ ...bundleOptions, write: false, logLevel: "silent" });
@@ -275,31 +275,82 @@ test("Stash：首页磁贴拿到的是 title / content / backgroundColor / icon�
 	assert.match(ready.content, /对话 {2}中转 · m/);
 });
 
-test("设置面板页面带着各工具的名字：Loon、Stash 也一样", async () => {
-	for (const [name, env] of [["Loon", createLoon()], ["Stash", createStash()]]) {
+test("设置面板页面带着各工具的名字：Loon、Stash、Shadowrocket 也一样", async () => {
+	for (const [name, env] of [["Loon", createLoon()], ["Stash", createStash()], ["Shadowrocket", createShadowrocket()]]) {
 		const origin = `https://${OAUTH_HOST}`;
 		const entry = await run(env, "SiriLLM.web.js", { url: `${origin}${ENTRY_PATH}`, method: "GET" });
 		const token = new URL(entry.response.headers.Location).searchParams.get("t");
 		const page = await run(env, "SiriLLM.web.js", { url: `${origin}${PANEL_PATH}?t=${token}`, method: "GET" });
 		assert.ok(page.response.body.includes(`"app":"${name}"`), name);
+		if (name === "Shadowrocket") assert.equal(page.body, page.response.body, "Shadowrocket 文本响应同时带顶层 body 防回显");
 	}
 });
 
-test("画图成功后图片放得进 Loon / Stash 的存储（超过 5 张时旧图被删，Loon 上真删、Stash 上写空串）", async t => {
+test("Shadowrocket：请求脚本走通对话、带顶层 body 防回显、去掉无效的 X-Surge-Proxy 头、配置缺失提示去设置面板、放行返回 {}", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("来自 Shadowrocket 的回答")));
+	t.after(() => up.close());
+	const rocket = createShadowrocket();
+
+	const missing = await run(rocket, "SiriLLM.request.js", { body: ask });
+	assert.equal(missing.body, missing.response.body);
+	assert.equal(joinDeltas(parseFrames(missing.response.body)).json.content, "还没配置好\n原因：Grok 的密钥（GrokKey）没填。\n处理：请在设置面板里补上（iOS 设置 > 千问 > 反馈与申诉）。");
+
+	saveSettings(rocket, { ...relaySettings(up), Policy: "Proxy" });
+	const out = await run(rocket, "SiriLLM.request.js", { body: ask });
+	assert.equal(out.response.status, 200);
+	assert.equal(out.body, out.response.body);
+	assert.equal(joinDeltas(parseFrames(out.response.body)).json.content, "来自 Shadowrocket 的回答");
+	assert.equal(up.requests[0].headers["x-surge-proxy"], undefined, "不往上游发送 X-Surge-Proxy");
+
+	const passThrough = await run(rocket, "SiriLLM.request.js", { body: JSON.stringify({ hello: 1 }) });
+	assert.equal(JSON.stringify(passThrough), "{}");
+});
+
+test("Shadowrocket：恢复设置写成空串（没有删除接口），读取回到默认值；设置面板 POST 接口同时带顶层 body", async () => {
+	const rocket = createShadowrocket();
+	const origin = `https://${OAUTH_HOST}`;
+	const entry = await run(rocket, "SiriLLM.web.js", { url: `${origin}${ENTRY_PATH}`, method: "GET" });
+	const token = new URL(entry.response.headers.Location).searchParams.get("t");
+	const postRaw = (action, body) => run(rocket, "SiriLLM.web.js", { url: `${origin}${PANEL_PATH}api/${action}`, headers: { "x-siri-token": token, "sec-fetch-site": "same-origin" }, body: JSON.stringify(body) });
+
+	const saved = await postRaw("save", { set: { Timeout: "45" } });
+	assert.equal(saved.body, saved.response.body, "POST JSON 响应带顶层 body 防回显");
+	assert.equal(JSON.parse(saved.response.body).ok, true);
+	assert.equal(JSON.parse(rocket.store.get("SiriLLMSettings")).Timeout, "45");
+
+	assert.equal(JSON.parse((await postRaw("reset", {})).response.body).ok, true);
+	assert.equal(rocket.store.get("SiriLLMSettings"), "");
+	const state = JSON.parse((await postRaw("state", {})).response.body);
+	assert.equal(state.ok, true);
+	assert.equal(state.values.Timeout, "60");
+});
+
+test("画图成功后图片放得进 Loon / Stash / Shadowrocket 的存储（超过 5 张时旧图被删，Loon 真删、Stash 和 Shadowrocket 写空串）", async t => {
 	const png = fakePng(100, 100, 200);
 	const up = await startFakeProvider({
 		chat: () => ({ body: toolCall({ prompt: "p", caption: "图" }) }),
 		image: () => ({ body: { data: [{ b64_json: bytesToBase64(png) }] } }),
 	});
 	t.after(() => up.close());
-	for (const [name, env] of [["Loon", createLoon()], ["Stash", createStash()]]) {
+	for (const [name, env] of [["Loon", createLoon()], ["Stash", createStash()], ["Shadowrocket", createShadowrocket()]]) {
 		const argument = name === "Loon" ? { ...relaySettings(up), ImageProvider: "relay", ImageModel: "img" } : undefined;
 		if (!argument) saveSettings(env, { ...relaySettings(up), ImageProvider: "relay", ImageModel: "img" });
-		for (let i = 0; i < 7; i++) await run(env, "SiriLLM.request.js", { body: JSON.stringify(siriBody([{ type: "text", text: `嘿Siri让千问画图${i}` }])), argument });
+		let lastUrl = "";
+		for (let i = 0; i < 7; i++) {
+			const res = await run(env, "SiriLLM.request.js", { body: JSON.stringify(siriBody([{ type: "text", text: `嘿Siri让千问画图${i}` }])), argument });
+			const added = parseFrames(res.response.body).find(f => f.event.endsWith("images[].added"));
+			if (added) lastUrl = added.data["session.response.choices[].items[].image_generator_call.images[].added"].image.url;
+		}
 		const keys = [...env.store.keys()].filter(key => key.startsWith("SiriLLMImage_"));
 		const live = keys.filter(key => env.store.get(key) !== "");
 		assert.equal(live.length, 5, `${name} 只留最新的 5 张`);
 		if (name === "Loon") assert.equal(keys.length, 5, "Loon 上旧的真删掉了");
-		else assert.equal(keys.length, 7, "Stash 上旧的被写成空串");
+		else assert.equal(keys.length, 7, `${name} 上旧的被写成空串`);
+		if (name === "Shadowrocket") {
+			const served = await run(env, "SiriLLM.image.js", { url: lastUrl, method: "GET" });
+			assert.equal(served.response.status, 200);
+			assert.ok(Buffer.from(served.response.body).equals(Buffer.from(png)));
+			assert.equal("body" in served, false, "二进制图片响应不写顶层 body");
+		}
 	}
 });

@@ -9,11 +9,12 @@
   <img src="https://img.shields.io/badge/Loon-%E6%94%AF%E6%8C%81-blue?style=flat-square" alt="Loon">
   <img src="https://img.shields.io/badge/Quantumult%20X-%E6%94%AF%E6%8C%81-brightgreen?style=flat-square" alt="Quantumult X">
   <img src="https://img.shields.io/badge/Stash-%E6%94%AF%E6%8C%81-purple?style=flat-square" alt="Stash">
+  <img src="https://img.shields.io/badge/Shadowrocket-%E6%94%AF%E6%8C%81-0ea5e9?style=flat-square" alt="Shadowrocket">
 </p>
 
 > 作者：baby。当前由 [githubdulong/Script](<https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm>) 的 `BabyBackup/siri-llm` 目录备份维护。
 
-Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图改成用你自己的大模型，不需要服务器。
+Surge、Loon、Quantumult X、Stash、Shadowrocket 通用：把 Siri 的通用问答和画图改成用你自己的大模型，不需要服务器。
 
 写作工具的「撰写」和视觉智能也一并接管，每一项都能单独开关，关掉的原样交给千问。
 支持 Grok、Claude、GPT、Gemini、DeepSeek，以及 OpenAI 兼容和 Claude 格式的中转，还能添加自己的服务商。
@@ -44,6 +45,12 @@ https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm
 https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/Siri.LLM.stoverride
 
 覆写参数需要 Stash 5.0 及以上。
+
+### Shadowrocket 模块
+
+https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/Siri.LLM.shadowrocket.sgmodule
+
+在 Shadowrocket → 配置 → 模块 → `+` 中导入并启用，开启 HTTPS 解密（MITM）并信任证书后，通过「iOS 设置 → 千问 → 反馈与申诉」进入设置面板填写服务商和密钥。
 
 Surge 和 Stash 的脚本默认一天更新一次，想马上用新版，在工具里手动更新。
 

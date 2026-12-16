@@ -48,7 +48,7 @@ https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/MgtvAd/m
 - 项目作者：`baby`
 - 模块名称：`Siri 大模型`
 - 模块说明：把 Siri 的通用问答和画图（原本转给千问）改成用你自己的大模型，支持 Grok、Claude、GPT、Gemini、DeepSeek 和 OpenAI 兼容中转
-- 支持工具：Surge、Loon、Quantumult X、Stash
+- 支持工具：Surge、Loon、Quantumult X、Stash、Shadowrocket
 - Surge 模块安装地址：
 
 https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/Siri.LLM.sgmodule
@@ -65,6 +65,10 @@ https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm
 
 https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/Siri.LLM.stoverride
 
+- Shadowrocket 模块安装地址：
+
+https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/Siri.LLM.shadowrocket.sgmodule
+
 - 备份目录：[siri-llm](<https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm>)
 - 项目说明：[siri-llm README](<https://github.com/githubdulong/Script/blob/master/BabyBackup/siri-llm/README.md>)
 - 使用说明：[Siri 大模型使用说明](<https://github.com/githubdulong/Script/blob/master/BabyBackup/siri-llm/docs/USAGE.md>)
@@ -72,7 +76,7 @@ https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm
 ### Siri 大模型使用说明
 
 1. 先按对应工具的说明开启 MITM 并信任证书，让 Siri 的流量走代理工具。
-2. 复制上面的地址到 Surge / Loon / Quantumult X / Stash 中安装。
+2. 复制上面的地址到 Surge / Loon / Quantumult X / Stash / Shadowrocket 中安装。
 3. 在模块参数或设置面板里填写模型服务商与密钥；设置面板入口：iOS 设置 → 千问 → 反馈与申诉。
 4. 详细参数、画图、自定义服务商和已知限制见上方「Siri 大模型使用说明」。
 

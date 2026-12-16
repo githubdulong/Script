@@ -1,6 +1,6 @@
 # 使用说明
 
-Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图（原本转给千问）改成用你自己的大模型。**不需要服务器**。
+Surge、Loon、Quantumult X、Stash、Shadowrocket 通用：把 Siri 的通用问答和画图（原本转给千问）改成用你自己的大模型。**不需要服务器**。
 
 支持 Grok、Claude、GPT、Gemini、DeepSeek，以及任何 OpenAI 兼容或 Claude 格式的中转；还可以在设置面板里添加任意多份[自定义服务商](#自定义服务商)（OpenAI 兼容、OpenAI Responses、Claude 格式、Azure OpenAI，常用服务有模板，不用自己查地址）。密钥和模型名可以在模块参数里填，也可以在手机浏览器里打开的[设置面板](#设置面板)里改和测试；状态看 Surge 面板。脚本基于 [util](https://github.com/NSNanoCat/util)（`fetch` / `done` / `Storage` / `Console` / `time`）。
 
@@ -30,9 +30,9 @@ Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图�
 
 自己构建、或把脚本放进本地的配置目录，见[开发说明](DEVELOPMENT.md#自己托管脚本)。
 
-## Loon、Quantumult X、Stash
+## Loon、Quantumult X、Stash、Shadowrocket
 
-这三个工具各有一份配置文件，链接见[首页](../README.md#安装)。脚本和功能与 Surge 相同，下文以 Surge 为例，「模块参数」「Surge 面板」「Surge 日志」换成对应工具的说法。不同的地方：
+这四个工具各有一份配置文件，链接见[首页](../README.md#安装)。脚本和功能与 Surge 相同，下文以 Surge 为例，「模块参数」「Surge 面板」「Surge 日志」换成对应工具的说法。不同的地方：
 
 | 工具 | 参数 | 状态 |
 | --- | --- | --- |
@@ -40,11 +40,13 @@ Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图�
 | Loon | 插件参数，用法同下 | 设置面板的概览页 |
 | Quantumult X | 没有，只用设置面板 | 设置面板的概览页 |
 | Stash | 覆写参数（Stash 5.0 起），在覆写详情的「参数」里改，点「保存并应用」生效 | 首页的磁贴，点一下打开设置面板 |
+| Shadowrocket | 没有，只用设置面板 | 设置面板的概览页 |
 
-- 脚本要用网址：这三个工具不能像 Surge 那样把脚本放进本地配置目录。
+- 脚本要用网址：Loon、Quantumult X、Stash 不能像 Surge 那样把脚本放进本地配置目录；Shadowrocket 同样建议直接通过远程模块 URL 导入（导入后脚本会缓存在本地）。
 - Stash 的覆写参数：四个接管开关是开关，服务商、中转格式、日志等级是单选列表，其余是输入框。覆写参数是 Stash 5.0 起的功能。
-- 设置面板里的「恢复为模块参数」，Loon 叫「恢复为插件参数」，Stash 叫「恢复为覆写参数」，Quantumult X 叫「恢复为默认值」。
+- 设置面板里的「恢复为模块参数」，Loon 叫「恢复为插件参数」，Stash 叫「恢复为覆写参数」，Quantumult X 和 Shadowrocket 叫「恢复为默认值」。
 - Quantumult X 的脚本没法把请求原样放行：接管开关关了、请求看不懂时，脚本自己把原请求重发给千问，再把千问的回答交回去。
+- Shadowrocket：不要导入 Surge 版 `Siri.LLM.sgmodule`，请使用专用的 `Siri.LLM.shadowrocket.sgmodule`；`Policy` 保持留空，由小火箭自身分流规则决定代理节点，并建议关闭小火箭设置里的「允许局域网连接」。
 
 ## 模块参数
 
