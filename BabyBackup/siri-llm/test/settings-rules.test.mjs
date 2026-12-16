@@ -26,7 +26,7 @@ test("密钥：去掉首尾空白和开头的 Bearer；有空格、中文、换�
 	assert.deepEqual(check("GrokKey", "  xai-abc123  "), { value: "xai-abc123" });
 	assert.deepEqual(check("ClaudeKey", "Bearer sk-ant-abc"), { value: "sk-ant-abc" });
 	assert.deepEqual(check("RelayKey", ""), { value: "" });
-	assert.match(check("OpenAIKey", "sk abc").error, /GPT 的密钥里有空格或中文/);
+	assert.match(check("OpenAIKey", "sk abc").error, /ChatGPT 的密钥里有空格或中文/);
 	assert.match(check("GeminiKey", "密钥abc").error, /Gemini 的密钥里有空格或中文/);
 	assert.match(check("DeepSeekKey", "sk-a\nb").error, /DeepSeek 的密钥里不能有换行/);
 	assert.match(check("GrokKey", "k".repeat(401)).error, /太长了，最多 400/);

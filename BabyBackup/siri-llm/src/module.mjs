@@ -19,7 +19,7 @@ const HOOKS = [
 ];
 
 const WHAT = "把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。";
-const MODELS = "支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。";
+const MODELS = "支持 Grok / Claude / ChatGPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。";
 
 /** 脚本的地址：给了前缀就是网址，没给就是文件名（和模块放在同一个目录里用） */
 const scriptUrl = scriptBase => name => {
@@ -120,14 +120,14 @@ export function renderLoon({ date, scriptBase = "" }) {
 }
 
 /**
- * 生成 Quantumult X 重写（.quanx.conf）的文本。没有参数、没有面板：设置都在网页设置面板里改。
+ * 生成 Quantumult X 重写（.quanx.conf）的文本，给「远程重写」引用：只有规则和 hostname 行，不能带 [rewrite_local] / [mitm] 段头。没有参数、没有面板：设置都在网页设置面板里改。
  * 需要请求体的用 script-analyze-echo-response（它会等请求体），其余用 script-echo-response。
  * @param {{scriptBase?:string}} options scriptBase 同 renderModule
  * @returns {string} 重写文件内容
  */
 export function renderQuanX({ scriptBase = "" }) {
 	const at = scriptUrl(scriptBase);
-	return ["[rewrite_local]", ...HOOKS.map(({ name, pattern, wait }) => `${pattern} url ${wait ? "script-analyze-echo-response" : "script-echo-response"} ${at(name)}`), "", "[mitm]", `hostname = ${HOSTS.join(", ")}`, ""].join("\n");
+	return [...HOOKS.map(({ name, pattern, wait }) => `${pattern} url ${wait ? "script-analyze-echo-response" : "script-echo-response"} ${at(name)}`), "", `hostname = ${HOSTS.join(", ")}`, ""].join("\n");
 }
 
 /** YAML 的单引号字符串：里面的单引号写两个 */

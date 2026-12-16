@@ -8,7 +8,7 @@ npm run build                    # 打包脚本并生成四个工具的配置
 npm run dev                      # 在电脑上预览设置面板
 ```
 
-`npm run dev` 之后打开 <http://localhost:5191/>（需要 Node 22.2 以上）。它把浏览器的请求交给真正的 `src/web.mjs`，模型、画图、模型列表、余额由一个本地的假服务代答，所以「测试」「选择」「画一张试试」都有结果；数据只存在内存里。看手机上的效果，把浏览器窗口调成手机宽度即可。改了 `src/web-style.mjs` 里的样式或 `src/web-glass.mjs` 里的玻璃折射，刷新页面就能看到，不用重启（改 `src/web-client.mjs` 要重启）。
+`npm run dev` 之后打开 <http://localhost:5191/>（需要 Node 22.2 以上）。它把浏览器的请求交给真正的 `src/web.mjs`，模型、画图、模型列表、余额由一个本地的假服务代答，所以「测试」「选择」「画一张试试」都有结果；数据只存在内存里。看手机上的效果，把浏览器窗口调成手机宽度即可。改了 `src/web-style.mjs` 里的样式或 `src/web-glass.mjs` 里的主题脚本，刷新页面就能看到，不用重启（改 `src/web-client.mjs` 要重启）。
 
 对照真实抓包样本（前三个指向抓到的 SSE 响应文件，视觉智能的是整段 HAR；没设置时对应的测试会跳过）：
 
@@ -36,8 +36,9 @@ src/web-api.mjs      设置面板的后端接口（状态、保存、测试、�
 src/web-auth.mjs     设置面板的访问令牌
 src/web-page.mjs     设置面板的页面外壳、响应头（内容安全策略）、提示页
 src/web-client.mjs   设置面板的网页端程序（在手机浏览器里运行；页面直接用它的源码）
-src/web-glass.mjs    设置面板的玻璃折射和动态背景（在手机浏览器里运行；页面直接用它的源码）
-src/web-style.mjs    设置面板的样式（玻璃质感，手机悬浮标签栏 / 宽屏悬浮侧栏）
+src/web-glass.mjs    设置面板的主题切换和 Safari 顶栏颜色（在手机浏览器里运行；页面直接用它的源码）
+src/web-style.mjs    设置面板的样式（高斯模糊 / 简约两套主题，手机底部标签栏 / 宽屏侧栏）
+src/web-icon.mjs     设置面板的应用图标（浅色 / 深色两张，data URI）
 src/settings.mjs     面板里保存的设置，和模块参数合并
 src/settings-rules.mjs  面板提交的值的校验规则（每个模块参数一条）
 src/models.mjs       向服务商要模型列表
@@ -64,11 +65,11 @@ src/platform.mjs     当前是哪个代理工具，及报错里对应的说法
 src/forward.mjs      Quantumult X 的「原样放行」：脚本重发原请求
 src/constants.mjs    要拦截的主机名与 pattern
 src/arguments.mjs    模块参数表（各工具的配置文件由它生成）
-src/module.mjs       生成四个配置：.sgmodule（Surge）、.lpx（Loon）、.quanx.conf（Quantumult X）、.stoverride（Stash）
+src/module.mjs       生成四个配置：.sgmodule（Surge）、.lpx（Loon）、.quanx.conf（Quantumult X，给远程重写用，不带段头）、.stoverride（Stash）
 src/deps.mjs         统一从 util 取用工具；补上 Loon / Stash 删存储、Quantumult X 取二进制
 dev/panel-server.mjs 在电脑上预览设置面板（npm run dev）
 test/fake-dom.mjs、test/panel-harness.mjs  在 Node 里运行设置面板网页端程序的假浏览器和测试台
-test/glass-env.mjs   玻璃折射脚本的假浏览器（假 WebGL、画布、帧回调、DOM 变动通知）和假的 siriGlass
+test/glass-env.mjs   主题脚本的假浏览器（假 localStorage、matchMedia、theme-color 标签、滚动事件）和假的 siriGlass
 test/platform-env.mjs  Loon / Quantumult X / Stash 的假运行环境（Surge 的是 surge-env.mjs）
 test/platforms.test.mjs  四个配置文件的写法和互相一致；platform-runtime.test.mjs 在三个假环境里跑打包后的脚本
 test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明和代入；yaml-subset.mjs 是配套的严格 YAML 解析器
@@ -80,11 +81,12 @@ test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明
 - 模块参数、`argument=`、代码三处都由 `src/arguments.mjs` 保持一致，测试会检查。设置面板能保存的项也必须和模块参数一一对应（`src/settings-rules.mjs`），少一项、多一项都会让测试失败。
 - Stash 的覆写参数（`arguments`）同样由参数表生成：只有 `1` / `0` 的做成 `switch`，有固定选项的做成 `select`，其余是 `input`。Stash 脚本的 `argument` 是字符串，所以每个脚本和磁贴写成 `{"名称":${args.名称|json},…}`，Stash 代入后脚本拿到一段 JSON 文本，`parseArgument` 解开它（开关的 `true` / `false` 变成 `1` / `0`）。万一 Stash 没有代入（模板原样留在 `$argument` 里），`parseArgument` 解析出来是空，设置面板里存的设置照常生效。
 - 设置面板的网页端程序（`src/web-client.mjs`）是一个自给自足的函数，页面把它的源码原样放进 `<script>`。测试在隔离的沙盒里用假浏览器运行它（也运行打包压缩后的版本），所以它引用了模块里的任何变量都会当场失败；同时检查它不使用 `innerHTML` 之类会把文字当成网页代码的接口。
-- 玻璃折射脚本（`src/web-glass.mjs`）同样是自给自足的函数，页面把它放在网页端程序前面运行。做法：背后一块固定的 WebGL 画布（`#glass-bg`）画动态背景；每块大玻璃（卡片、标签栏、保存栏、弹层、对话框）里放一块 2D 画布，共用一个 WebGL 着色器算好边缘折射、色散、磨砂和高光，再 `drawImage` 拷进去，只画屏幕上看得见的一截。背景是算出来的，不用贴图；不依赖 `backdrop-filter` 引用 SVG 滤镜（Safari 不支持）。着色器在显卡上跑，测试管不到：假 WebGL 只核对「着色器里声明的 uniform 都设了、设的都声明了」、每个滑杆对应的值、什么时候画、画哪一截、出问题怎么退回去。它的样子要在真浏览器里看：`npm run dev` 打开面板，调窗口尺寸、切浅色 / 深色，拖「外观」里的滑杆。背景色取自样式表里的 `--g-*` 变量（没有 WebGL 时的静态背景用的是同一组），改颜色改那里。
+- 主题脚本（`src/web-glass.mjs`）同样是自给自足的函数，页面把它放在网页端程序前面运行。它管三件事：主题（高斯模糊 / 简约，存在 `localStorage` 的 `siri-llm-look` 里，简约时给 `<html>` 加 `theme-minimal` 类）、滚动状态（滚过一点就给 `<html>` 加 `scrolled` 类，顶栏据此从透明变成磨砂）、把 `theme-color` 元标签改成当前主题和浅 / 深色对应的颜色（iOS Safari 的顶栏靠它）。它还向网页端程序暴露全局的 `siriGlass`（`look` / `set` / `reset` / `subscribe`）。磨砂和背景动效都是纯 CSS（`src/web-style.mjs`），没有 WebGL；颜色变量改了，`test/web-style.test.mjs` 会重新核对文字对比度。样子要在真浏览器里看：`npm run dev` 打开面板，调窗口尺寸、切浅色 / 深色、切主题。
 - 本地图片：Surge 单个存储值最大 4MB，所以按每块 3,000,000 个 base64 字符拆开存（`SiriLLMImage_<id>`、`SiriLLMImage_<id>_<序号>`，第一块带 `parts`）。单张最多 4 块（9 MB），所有图合计最多 6 块；只有一块的图和旧格式相同。
 - 追问：Siri 接着问时发往 `/v1/sessions/<会话号>/responses`（抓包确认），请求里只有新的一句话和 `previous_choice_id`；这个地址不拦的话，请求会原样发给千问，千问返回 `session not exist or expired`，Siri 显示「无法从千问获得回答」。前文存在 `SiriLLMSessions`（`src/session.mjs`），整块读写，所以有条数、字数、段数和时间的上限。照片跟着存：视觉智能的追问请求里没有照片（抓包确认），不存的话模型只看到一句说明，会答「没收到图片」。各段对话的照片合计不超过 `KEEP_PHOTO_CHARS`（240 万个 base64 字符，给 Surge 单个存储值 4MB 的上限留足余量），超出的从最早的开始换成一句说明；整块写不进去时去掉照片再存一次；模型不能识图时不存。追问的响应沿用地址里的会话号，开头不发 `session.created`：这一点是照首次回答推的，没抓到千问对追问的真实响应，只有 @Rabbit-Spec 在 iOS 和 Mac 上测试过这种写法。要对照，在设置里关掉「Siri 对话」接管，让千问真的答一次首问和一次追问，抓下来看。
 - 断流重发：连接被复用时，如果对方已经把它关掉，会报 `EOF`、`Connection reset by peer` 之类的错，原样重发一次通常就通（`src/llm.mjs` 的 `fetchWithRetry`，对话、画图、下载都走它）。只认这类错误：超时、DNS、证书不重发；剩下的时间不到 10 秒也不重发。不加 `Connection: close`，HTTP/2 不允许这个头。
 - 上游忙：抓包里 Gemini 回过一次 503（`UNAVAILABLE`，「This model is currently experiencing high demand」）。`fetchWithRetry` 对 503 隔 1 秒（util 的 `wait`，Surge 手册确认脚本支持 `setTimeout`）再发一次，同样只一次、剩不到 10 秒不发，重发的超时是剩下的秒数减去等的 1 秒。只认 503：429（限流）、502 / 504（网关）、529（Claude 过载）不重发，要加再说。日志里会有「上游回 503（太忙），1 秒后重发一次」。
+- Quantumult X 的请求超时：官方 `sample.conf` 写明 `$task.fetch` 默认 10 秒超时，文档没有给调大的办法。util 的 `fetch` 把 `Timeout` 换算成毫秒放进请求对象的 `timeout` 字段，并另设定时器兜底；QX 认不认这个字段没验证过，所以 `Timeout` 在 QX 上只确定能缩短。下载图片的二进制请求（`src/deps.mjs`）不带这个字段。要验证：QX 里用一个答得超过 10 秒的模型，`Timeout` 设 60，看是不是 10 秒左右断开，断开时报「连不上模型服务」。
 
 ## 自己托管脚本
 

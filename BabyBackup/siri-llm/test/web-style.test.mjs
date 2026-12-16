@@ -200,3 +200,39 @@ test("弹层不用 opacity 做渐显（会让里面的玻璃看不到底下的�
 	const mask = STYLE.slice(STYLE.indexOf("\n.mask{"), STYLE.indexOf("\n.mask.bottom"));
 	assert.ok(!mask.includes("opacity"));
 });
+
+const minimalBlock = (from = 0) => {
+	const open = STYLE.indexOf("html.theme-minimal{", from) + "html.theme-minimal".length;
+	return STYLE.slice(open + 1, STYLE.indexOf("}", open));
+};
+
+const MINIMAL_LIGHT = { ...LIGHT, ...variables(minimalBlock()) };
+const MINIMAL_DARK = { ...DARK, ...MINIMAL_LIGHT, ...variables(minimalBlock(STYLE.indexOf("@media (prefers-color-scheme:dark){html.theme-minimal{"))) };
+
+for (const [mode, vars] of [
+	["简约浅色", MINIMAL_LIGHT],
+	["简约深色", MINIMAL_DARK],
+]) {
+	test(`${mode}：正文、说明文字、链接、占位文字、状态标签与主按钮的对比度均满足 WCAG 标准`, () => {
+		const bg = color(vars["--bg"], vars);
+		const surfaces = ["--bg", "--glass", "--glass-nav", "--glass-strong", "--field"].map(token => ({ token, color: over(color(vars[token], vars), bg) }));
+		for (const surface of surfaces) {
+			for (const token of ["--text", "--muted", "--link"]) {
+				const ratio = contrast(color(vars[token], vars), surface.color);
+				assert.ok(ratio >= 4.5, `${mode} ${token} 在 ${surface.token} 上只有 ${ratio.toFixed(2)}:1`);
+			}
+			const faintRatio = contrast(color(vars["--faint"], vars), surface.color);
+			assert.ok(faintRatio >= 3, `${mode} --faint 在 ${surface.token} 上只有 ${faintRatio.toFixed(2)}:1`);
+		}
+		for (const tone of ["good", "bad", "warn"]) {
+			const ground = over(color(vars[`--${tone}-bg`], vars), over(color(vars["--glass"], vars), bg));
+			const ratio = contrast(color(vars[`--${tone}`], vars), ground);
+			assert.ok(ratio >= 4.5, `${mode} --${tone} 只有 ${ratio.toFixed(2)}:1`);
+		}
+		for (const token of ["--accent-top", "--accent-bot"]) {
+			const ratio = contrast(color(vars["--on-accent"], vars), color(vars[token], vars));
+			assert.ok(ratio >= 4.5, `${mode} ${token} 主按钮对比度只有 ${ratio.toFixed(2)}:1`);
+		}
+	});
+}
+

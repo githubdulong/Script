@@ -5,7 +5,7 @@
  *
  * 做法：把浏览器的请求交给真正的 src/web.mjs 脚本处理（假的 Surge 全局环境来自 test/），
  * 模型、画图、模型列表、余额这些服务商接口由一个本地的假服务代答，所以点「测试」「画一张试试」都有结果。
- * 数据只存在内存里，重启就清空。改了样式或玻璃脚本，刷新页面就能看到，不用重启。
+ * 数据只存在内存里，重启就清空。改了样式或主题脚本，刷新页面就能看到，不用重启。
  */
 import { statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -20,7 +20,7 @@ const PORT = Number(process.env.PORT) || 5191;
 const ORIGIN = `https://${OAUTH_HOST}`;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// 每次出页面都重新读样式和玻璃脚本，改了刷新就生效
+// 每次出页面都重新读样式和主题脚本，改了刷新就生效
 async function fresh(html) {
 	const load = async path => {
 		const file = new URL(path, import.meta.url);

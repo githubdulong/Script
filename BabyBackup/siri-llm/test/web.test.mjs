@@ -114,9 +114,9 @@ test("面板页：令牌正确才给页面；页面带安全响应头，随机�
 	assert.equal(page.body.split(`nonce="${nonce}"`).length - 1, 3, "样式和两段脚本各带一次随机数");
 	assert.ok(page.body.includes('<div id="app"></div>'));
 	const scripts = [...page.body.matchAll(/<script nonce="[0-9a-f]+">([\s\S]*?)<\/script>/g)].map(match => match[1]);
-	assert.equal(scripts.length, 2, "玻璃折射、网页端程序");
+	assert.equal(scripts.length, 2, "主题脚本、网页端程序");
 	for (const script of scripts) new vm.Script(script);
-	assert.ok(scripts[0].endsWith("})();"), "玻璃折射不带参数");
+	assert.ok(scripts[0].endsWith("})();"), "主题脚本不带参数");
 	assert.ok(scripts[1].endsWith(`)(${JSON.stringify({ token, app: "Surge" })});`), "页面脚本拿到的是当前令牌和代理工具的名字");
 
 	const again = await call(`${PANEL_PATH}?t=${token}`);

@@ -1,21 +1,21 @@
 #!name=Siri 大模型
-#!desc=把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
+#!desc=把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / ChatGPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在插件参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。
 #!author=baby
 #!tag=AI
 #!system=ios
 #!loon_version=3.5.1(978)
 #!homepage=https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm
 #!icon=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png
-#!date=2026-12-16 02:04:15
+#!date=2026-12-16 12:45:57
 
 [Argument]
-Provider = select,"grok","claude","openai","gemini","deepseek","relay",tag=[对话] 现在用哪一家,desc=grok: Grok（xAI）；claude: Claude（Anthropic）；openai: GPT（OpenAI）；gemini: Gemini（Google）；deepseek: DeepSeek；relay: 普通中转（OpenAI 兼容）；想换一家，只改这一项。
+Provider = select,"grok","claude","openai","gemini","deepseek","relay",tag=[对话] 现在用哪一家,desc=grok: Grok（xAI）；claude: Claude（Anthropic）；openai: ChatGPT（OpenAI）；gemini: Gemini（Google）；deepseek: DeepSeek；relay: 普通中转（OpenAI 兼容）；想换一家，只改这一项。
 GrokKey = input,"",tag=[Grok] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
 GrokModel = input,"grok-4.7",tag=[Grok] 模型名称,desc=改成你的账号能用的模型。
 ClaudeKey = input,"",tag=[Claude] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
 ClaudeModel = input,"claude-sonnet-5-5",tag=[Claude] 模型名称,desc=改成你的账号能用的模型。
-OpenAIKey = input,"",tag=[GPT] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
-OpenAIModel = input,"gpt-6-luna",tag=[GPT] 模型名称,desc=改成你的账号能用的模型。
+OpenAIKey = input,"",tag=[ChatGPT] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
+OpenAIModel = input,"gpt-6-luna",tag=[ChatGPT] 模型名称,desc=改成你的账号能用的模型。
 GeminiKey = input,"",tag=[Gemini] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
 GeminiModel = input,"gemini-3.5-flash-lite",tag=[Gemini] 模型名称,desc=改成你的账号能用的模型。
 DeepSeekKey = input,"",tag=[DeepSeek] 密钥,desc=在官方开发者平台创建，网页版的订阅登录不能用。
