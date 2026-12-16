@@ -1,3 +1,4 @@
+import { NOTICE_ID, NOTICE_KEY } from "../src/notice-info.mjs";
 import { createSurge } from "./surge-env.mjs";
 
 /** 测试里的定时器不能拖住 Node 进程：util 的 fetch 在 Quantumult X 上会留一个超时定时器 */
@@ -33,7 +34,7 @@ function track(globals) {
  * @returns {object} { globals, store, calls, notifications, done, route, reset(), waitDone() }
  */
 export function createQuantumultX() {
-	const store = new Map();
+	const store = new Map([[NOTICE_KEY, NOTICE_ID]]);
 	const calls = [];
 	const notifications = [];
 	const env = track({});
@@ -59,7 +60,7 @@ export function createQuantumultX() {
 		setValueForKey: (value, key) => (store.set(key, value), true),
 		removeValueForKey: key => store.delete(key),
 	};
-	env.globals.$notify = (title, subtitle, body) => notifications.push({ title, subtitle, body });
+	env.globals.$notify = (title, subtitle, body, options) => notifications.push({ title, subtitle, body, options });
 
 	return Object.assign(qx, {
 		store,
@@ -71,6 +72,7 @@ export function createQuantumultX() {
 		/** 清空本轮的记录，保留 route */
 		reset() {
 			store.clear();
+			store.set(NOTICE_KEY, NOTICE_ID);
 			calls.length = 0;
 			notifications.length = 0;
 			env.done.length = 0;

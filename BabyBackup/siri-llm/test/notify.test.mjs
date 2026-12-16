@@ -35,6 +35,29 @@ test("notify：只传三个参数（老版本 Surge 只认三个）", () => {
 	assert.deepEqual(received, [["标题", "副标题", "正文"]]);
 });
 
+test("notify：给了网址就多传一个「点击打开」的参数（Surge 手册写的 action 加 url）", () => {
+	surge.reset();
+	notify("标题", "副标题", "正文", "https://example.com/x");
+	assert.deepEqual(surge.notifications, [{ title: "标题", subtitle: "副标题", body: "正文", options: { action: "open-url", url: "https://example.com/x" } }]);
+});
+
+test("notify：没有 $notification 时走 $notify（Quantumult X），网址参数同样带上", () => {
+	const original = globalThis.$notification;
+	const received = [];
+	globalThis.$notification = undefined;
+	globalThis.$notify = (...args) => received.push(args);
+	try {
+		notify("标题", "副标题", "正文", "https://example.com/x");
+		notify("标题", "副标题", "正文");
+	} finally {
+		globalThis.$notification = original;
+		delete globalThis.$notify;
+	}
+	assert.equal(received[0].length, 4);
+	assert.equal(received[0][3].url, "https://example.com/x");
+	assert.equal(received[1].length, 3, "不给网址就只传三个参数");
+});
+
 test("notify：环境里没有 $notification 时什么都不做，也不报错", () => {
 	const original = globalThis.$notification;
 	globalThis.$notification = undefined;

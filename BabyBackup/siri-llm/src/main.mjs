@@ -6,6 +6,7 @@ import { headerOf } from "./headers.mjs";
 import { IMAGE_TOOL, generateImage, publishImage } from "./image.mjs";
 import { callModel, imageRejected, toolsRejected } from "./llm.mjs";
 import { complete, log, setLogLevel } from "./log.mjs";
+import { announceMove } from "./notice.mjs";
 import { notify } from "./notify.mjs";
 import { APP, FIX_HINT, PARAMS } from "./platform.mjs";
 import { recallConversation, rememberConversation } from "./session.mjs";
@@ -210,6 +211,7 @@ export async function run() {
 	try {
 		const args = loadArgs();
 		setLogLevel(args.LogLevel);
+		announceMove();
 		const request = readRequest(globalThis.$request?.body, globalThis.$request?.headers);
 		if (!request) {
 			log.warn("请求体不是预期的 Siri 格式，已原样放行");

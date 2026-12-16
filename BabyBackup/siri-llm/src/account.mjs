@@ -3,6 +3,7 @@ import { base64ToBytes } from "./bytes.mjs";
 import { resolveConfig } from "./config.mjs";
 import { isEnabled } from "./features.mjs";
 import { complete, log, setLogLevel } from "./log.mjs";
+import { announceMove } from "./notice.mjs";
 import { loadArgs } from "./settings.mjs";
 
 /** 读不出账号 ID 时用的占位值 */
@@ -69,6 +70,7 @@ export async function run() {
 	try {
 		const args = loadArgs();
 		setLogLevel(args.LogLevel);
+		announceMove();
 		if (!isEnabled(args, "account")) {
 			log.info("设置页账号名已在设置里关闭，原样放行");
 			return complete({});
