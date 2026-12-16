@@ -12,6 +12,8 @@ export const KEEP_MESSAGES = 24;
 export const KEEP_CHARS = 24_000;
 /** 照片（base64）合计最多留几个字符：Surge 单个存储值最大 4MB，要给文字留足余量 */
 export const KEEP_PHOTO_CHARS = 2_400_000;
+/** 单条助手思考内容最多保留多少字，避免超长推理占满会话字数额度 */
+export const KEEP_REASONING_CHARS = 4000;
 
 /** 读出所有已存的对话 { 会话号: { t: 最后一次回答的时间, messages } }；没有或坏了都当作空 */
 function readSessions() {
@@ -19,7 +21,11 @@ function readSessions() {
 	return sessions && typeof sessions === "object" && !Array.isArray(sessions) ? sessions : {};
 }
 
-const charsOf = messages => messages.reduce((sum, message) => sum + message.parts.reduce((count, part) => count + (part.text?.length ?? 0), 0), 0);
+const charsOf = messages =>
+	messages.reduce((sum, message) => sum + message.parts.reduce((count, part) => count + (part.text?.length ?? 0), 0) + (typeof message.reasoning === "string" ? message.reasoning.length : 0), 0);
+
+const capReasoning = messages =>
+	messages.map(message => (typeof message.reasoning === "string" && message.reasoning.length > KEEP_REASONING_CHARS ? { ...message, reasoning: message.reasoning.slice(0, KEEP_REASONING_CHARS) } : message));
 
 /** 太长就从最早的开始丢，并保证开头是用户说的话 */
 function fit(messages) {
@@ -70,7 +76,7 @@ export function recallConversation(id, now = Date.now()) {
  */
 export function rememberConversation(id, messages, now = Date.now()) {
 	try {
-		const kept = fit(messages);
+		const kept = fit(capReasoning(messages));
 		const others = Object.entries(readSessions()).filter(([key, entry]) => key !== id && now - entry?.t < KEEP_MS && Array.isArray(entry.messages));
 		if (kept.length) others.push([id, { t: now, messages: kept }]);
 		const entries = others.slice(-KEEP_SESSIONS);

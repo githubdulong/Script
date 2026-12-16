@@ -326,3 +326,32 @@ test("sessionIdOf：从追问地址里取会话号；第一次提问和别的地
 		assert.equal(sessionIdOf(url), "", String(url));
 	}
 });
+
+test("联网引用卡片 annotations：有引用时在 text.value.done 与 content[].done 之间按顺序发出 annotations[].added 并写进终帧；没有时不发", () => {
+	const cites = [
+		{ type: "url_citation", url_citation: { index: 0, title: "来源甲", url: "https://a.example/1" } },
+		{ type: "url_citation", url_citation: { index: 1, title: "来源乙", url: "https://b.example/2" } },
+	];
+	const frames = parseFrames(buildSiriBody({ text: "参考以下来源", continueUrl: "https://x.test", summary: "搜索", annotations: cites }));
+	const events = frames.map(f => f.event);
+	const vDoneIdx = events.indexOf("session.response.choices[].items[].message.content[].text.value.done");
+	const cDoneIdx = events.indexOf("session.response.choices[].items[].message.content[].done");
+	assert.equal(events[vDoneIdx + 1], "session.response.choices[].items[].message.content[].text.annotations[].added");
+	assert.equal(events[vDoneIdx + 2], "session.response.choices[].items[].message.content[].text.annotations[].added");
+	assert.equal(cDoneIdx, vDoneIdx + 3);
+
+	const added = frames.filter(f => f.event.endsWith("text.annotations[].added")).map(f => f.data["session.response.choices[].items[].message.content[].text.annotations[].added"]);
+	assert.deepEqual(
+		added.map(x => [x.index, x.annotation]),
+		[
+			[0, cites[0]],
+			[1, cites[1]],
+		],
+	);
+	assert.deepEqual(frames[cDoneIdx].data["session.response.choices[].items[].message.content[].done"].content.text.annotations, cites);
+	assert.deepEqual(frames.at(-1).data["session.response.done"].choices[0].output[0].message.content[0].text.annotations, cites);
+
+	const plain = parseFrames(buildSiriBody({ text: "无引用", continueUrl: "https://x.test", summary: "无" }));
+	assert.equal(plain.some(f => f.event.includes("annotations[].added")), false);
+	assert.deepEqual(plain.at(-1).data["session.response.done"].choices[0].output[0].message.content[0].text.annotations, []);
+});

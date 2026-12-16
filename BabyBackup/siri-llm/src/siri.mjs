@@ -189,6 +189,7 @@ const E = {
 	contentAdded: "session.response.choices[].items[].message.content[].added",
 	delta: "session.response.choices[].items[].message.content[].text.value.delta",
 	valueDone: "session.response.choices[].items[].message.content[].text.value.done",
+	annotationAdded: "session.response.choices[].items[].message.content[].text.annotations[].added",
 	contentDone: "session.response.choices[].items[].message.content[].done",
 	itemDone: "session.response.choices[].items[].done",
 	choiceCompleted: "session.response.choices[].completed",
@@ -215,7 +216,7 @@ const escapeInner = text => JSON.stringify(text).slice(1, -1);
 /** 生成 UUID v4 样式的 ID。Surge 的脚本环境没有可靠的 crypto.randomUUID，这里只是标识符，不涉及安全 */
 const randomUUID = () => `${randomHex(8)}-${randomHex(4)}-4${randomHex(3)}-${(8 + Math.floor(Math.random() * 4)).toString(16)}${randomHex(3)}-${randomHex(12)}`;
 
-const text = value => ({ text: { annotations: [], value }, type: "text" });
+const text = (value, annotations = []) => ({ text: { annotations, value }, type: "text" });
 const messageItem = content => ({ type: "message", message: { role: "assistant", content } });
 
 /**
@@ -265,15 +266,16 @@ function envelope({ continueUrl, now, uuid, session }) {
  * 创建一次文字回答的事件生成器。
  * 正文以「JSON 文本的片段」形式流出：全部 delta 拼起来是 {"content":"…","suggestions":["","",""],"summary":"…"}。
  * 写作工具要的是 {"body":"…","refinements":[…]}：用 contentKey 换掉放正文的键，用 rest 换掉正文之后的其余成员。
- * @param {{continueUrl:string,summary?:string,contentKey?:string,rest?:string,model?:string,session?:{id:string,resumed:boolean},now?:()=>number,uuid?:()=>string}} options 参数；
+ * @param {{continueUrl:string,summary?:string,contentKey?:string,rest?:string,model?:string,session?:{id:string,resumed:boolean},annotations?:object[],now?:()=>number,uuid?:()=>string}} options 参数；
  *   contentKey 是放正文的键（默认 content）；rest 是正文之后的 JSON 成员，以逗号开头（默认是 suggestions 和 summary）；model 是响应结束时的 model 字段（默认 qwenapp-apple-tqa，视觉智能是 qwenapp-apple-vqa-siri）；
- *   session 是这条响应所属的会话（id 是会话号，resumed 为真表示追问、不再发 session.created；不给就新建一个会话）；now/uuid 供测试注入
+ *   session 是这条响应所属的会话（id 是会话号，resumed 为真表示追问、不再发 session.created；不给就新建一个会话）；annotations 是联网引用卡片数组；now/uuid 供测试注入
  * @returns {{start:()=>string,delta:(text:string)=>string,finish:()=>string}} 每个方法返回要写出的 SSE 文本
  */
-export function createSiriResponse({ continueUrl, summary, contentKey = "content", rest, model = SIRI_MODEL_ID, session, now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
+export function createSiriResponse({ continueUrl, summary, contentKey = "content", rest, model = SIRI_MODEL_ID, session, annotations = [], now = () => Math.floor(Date.now() / 1000), uuid = randomUUID }) {
 	const shell = envelope({ continueUrl, now, uuid, session });
 	const head = `{${JSON.stringify(contentKey)}:"`;
 	const members = rest ?? `, "suggestions":["", "", ""], "summary": ${JSON.stringify(summary)}`;
+	const cites = Array.isArray(annotations) ? annotations : [];
 	let full = "";
 	let started = false;
 	const deltaFrame = fragment => {
@@ -290,17 +292,21 @@ export function createSiriResponse({ continueUrl, summary, contentKey = "content
 			started = true;
 			return deltaFrame(prefix + escapeInner(chunk));
 		},
-		/** 补上 JSON 结尾，再依次发出各层 done / completed 事件 */
+		/** 补上 JSON 结尾，发出联网引用事件（若有），再依次发出各层 done / completed 事件 */
 		finish() {
 			const tail = `${started ? "" : head}"${members}}`;
 			started = true;
 			const tailFrame = deltaFrame(tail);
+			const citationFrames = cites.map((annotation, index) => frame(E.annotationAdded, { annotation, item_index: 0, choice_index: 0, content_index: 0, index })).join("");
+			const content = text(full, cites);
+			const message = messageItem([content]);
 			return (
 				tailFrame +
 				frame(E.valueDone, { item_index: 0, choice_index: 0, content_index: 0, value: full }) +
-				frame(E.contentDone, { item_index: 0, choice_index: 0, index: 0, content: text(full) }) +
-				frame(E.itemDone, { choice_index: 0, item: messageItem([text(full)]), index: 0 }) +
-				shell.closing([messageItem([text(full)])], model)
+				citationFrames +
+				frame(E.contentDone, { item_index: 0, choice_index: 0, index: 0, content }) +
+				frame(E.itemDone, { choice_index: 0, item: message, index: 0 }) +
+				shell.closing([message], model)
 			);
 		},
 	};
@@ -308,11 +314,11 @@ export function createSiriResponse({ continueUrl, summary, contentKey = "content
 
 /**
  * 一次性生成完整的文字响应体（Surge 的脚本只能一次返回整个响应，不能边生成边发）。
- * @param {{text:string,continueUrl:string,summary:string,model?:string,session?:{id:string,resumed:boolean},chunkSize?:number}} options 回答文本等参数
+ * @param {{text:string,continueUrl:string,summary:string,model?:string,session?:{id:string,resumed:boolean},annotations?:object[],chunkSize?:number}} options 回答文本等参数
  * @returns {string} 完整的 SSE 文本
  */
-export function buildSiriBody({ text: answer, continueUrl, summary, model, session, chunkSize = 40 }) {
-	const siri = createSiriResponse({ continueUrl, summary, model, session });
+export function buildSiriBody({ text: answer, continueUrl, summary, model, session, annotations, chunkSize = 40 }) {
+	const siri = createSiriResponse({ continueUrl, summary, model, session, annotations });
 	return siri.start() + splitText(answer, chunkSize).map(chunk => siri.delta(chunk)).join("") + siri.finish();
 }
 

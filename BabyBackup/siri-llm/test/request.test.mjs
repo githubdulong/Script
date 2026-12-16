@@ -8,6 +8,7 @@ import { IMAGE_HOST, IMAGE_PATH, SIRI_HOST } from "../src/constants.mjs";
 import { MAX_IMAGE_BYTES } from "../src/image.mjs";
 import { run } from "../src/main.mjs";
 import { run as serveImage } from "../src/serve-image.mjs";
+import { DEFAULT_PROVIDER, DEEPSEEK_WEB_TOOLS } from "../src/providers.mjs";
 import { IMAGE_GONE, IMAGE_NOTICE, SIRI_VISION_MODEL_ID } from "../src/siri.mjs";
 import { DEFAULT_VISION_PROMPT, noVisionText } from "../src/vision.mjs";
 import { AGENTS, argString, composeBody, fakeJpeg, fakePng, joinDeltas, parseFrames, reply, siriBody, startFakeProvider, startUpstream, visionBody } from "./helpers.mjs";
@@ -96,9 +97,12 @@ test("官方服务商按预设地址请求：Claude（x-api-key，不带 Authori
 	expectSystem(req.body.system, defaultSystemPrompt(false));
 });
 
-test("看图：deepseek-flash 和 Gemini 收到图片，deepseek-v4-pro 收到文字说明", async t => {
+test("看图：deepseek-flash（开启思考并允许识图）和 Gemini 收到图片，deepseek-v4-pro（关思考且不能识图）收到文字说明", async t => {
 	const up = await startUpstream((_, res) => reply(res, openaiReply("ok")));
-	t.after(() => up.close());
+	t.after(async () => {
+		surge.route = url => url;
+		await up.close();
+	});
 	surge.reset();
 	const body = siriBody([IMG, { type: "text", text: "这是什么" }]);
 	const image = { type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJDRA==" } };
@@ -107,10 +111,11 @@ test("看图：deepseek-flash 和 Gemini 收到图片，deepseek-v4-pro 收到�
 	await trigger({ body, args: { Provider: "deepseek", DeepSeekKey: "sk-d" } });
 	assert.equal(up.requests[0].body.model, "deepseek-flash");
 	assert.deepEqual(up.requests[0].body.messages[1].content[0], image);
-	assert.deepEqual(up.requests[0].body.thinking, { type: "disabled" });
+	assert.equal(up.requests[0].body.thinking, undefined, "deepseek-flash 不再强关思考");
 
 	await trigger({ body, args: { Provider: "deepseek", DeepSeekKey: "sk-d", DeepSeekModel: "deepseek-v4-pro" } });
 	assert.equal(up.requests[1].body.messages[1].content, `${IMAGE_NOTICE}\n这是什么`);
+	assert.deepEqual(up.requests[1].body.thinking, { type: "disabled" });
 	assert.ok(!JSON.stringify(up.requests[1].body).includes("QUJDRA"), "图片数据不能发给不识图的模型");
 
 	surge.route = url => url.replace("https://generativelanguage.googleapis.com", up.url);
@@ -1026,4 +1031,126 @@ test("追问：存储写不进去时照样回答（只是下一次追问没有�
 	} finally {
 		globalThis.$persistentStore.write = write;
 	}
+});
+
+// ---------- DeepSeek 原生联网、思考模式续聊与 Siri 来源引用卡片 ----------
+
+test("DeepSeek 对话（deepseek-flash）：自动启用原生联网与读链接工具、透传来源卡片，并在追问时完整回传思考内容", async t => {
+	const up = await startUpstream((req, res) => {
+		if (up.requests.length === 1) {
+			return reply(
+				res,
+				`\n\n${JSON.stringify({
+					choices: [
+						{
+							finish_reason: "stop",
+							message: {
+								role: "assistant",
+								reasoning_content: "第一轮联网思考",
+								content: "DeepSeek V4.1-Flash 已原生支持联网搜索。",
+								annotations: [
+									{ type: "url_citation", url_citation: { url: "https://api-docs.deepseek.com/guides/web_tools/", title: "Web Tools | DeepSeek", start_index: 0, end_index: 10 } },
+								],
+								server_tool_calls: [{ index: 0, reasoning_content: "", calls: [{ index: 0, type: "deepseek_web_search", kind: "deep_search", status: "completed" }] }],
+							},
+						},
+					],
+				})}`,
+			);
+		}
+		assert.equal(req.body.messages[2].reasoning_content, "第一轮联网思考", "第二轮追问带着 tools 时必须回传首轮 reasoning_content");
+		return reply(res, { choices: [{ message: { role: "assistant", reasoning_content: "第二轮续聊思考", content: "还可以同时读取网页链接。" } }] });
+	});
+	t.after(async () => {
+		surge.route = url => url;
+		await up.close();
+	});
+	surge.reset();
+	surge.route = url => url.replace("https://api.deepseek.com", up.url);
+
+	const first = await trigger({ body: ask("嘿Siri用千问帮我搜索 DeepSeek"), args: { Provider: "deepseek", DeepSeekKey: "sk-ds-test" } });
+	assert.equal(first.json.content, "DeepSeek V4.1-Flash 已原生支持联网搜索。");
+	assert.deepEqual(up.requests[0].body.tools, DEEPSEEK_WEB_TOOLS);
+	assert.equal(up.requests[0].body.thinking, undefined);
+
+	const added = first.frames.filter(f => f.event.endsWith("text.annotations[].added")).map(f => f.data["session.response.choices[].items[].message.content[].text.annotations[].added"]);
+	assert.deepEqual(added.map(a => a.annotation.url_citation), [{ index: 0, title: "Web Tools | DeepSeek", url: "https://api-docs.deepseek.com/guides/web_tools/" }]);
+
+	const session = created(first.frames);
+	const second = await trigger({ args: { Provider: "deepseek", DeepSeekKey: "sk-ds-test" }, url: FOLLOW_UP(session), body: followUp("还能干嘛", choiceOf(first.frames)) });
+	assert.equal(second.json.content, "还可以同时读取网页链接。");
+	assert.deepEqual(up.requests[1].body.tools, DEEPSEEK_WEB_TOOLS);
+});
+
+test("DeepSeek 对话（deepseek-flash）+ Gemini 画图：tools 同时携带 generate_image 与原生联网工具，画图和追问端到端走通", async t => {
+	const jpeg = fakeJpeg(640, 480);
+	const up = await startUpstream((req, res) => {
+		if (req.url === "/v1beta/models/gemini-nano-banana-3:generateContent") {
+			return reply(res, { candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/jpeg", data: bytesToBase64(jpeg) } }] }, finishReason: "STOP" }] });
+		}
+		if (up.requests.length === 1) {
+			return reply(res, {
+				choices: [
+					{
+						finish_reason: "tool_calls",
+						message: {
+							role: "assistant",
+							reasoning_content: "决定画一只小熊猫",
+							content: null,
+							tool_calls: [{ id: "call_1", type: "function", function: { name: "generate_image", arguments: JSON.stringify({ prompt: "a red panda", caption: "画好了一只小熊猫" }) } }],
+						},
+					},
+				],
+			});
+		}
+		assert.equal(req.body.messages[2].reasoning_content, "决定画一只小熊猫", "画图轮之后追问也回传 reasoning_content");
+		return reply(res, { choices: [{ message: { role: "assistant", reasoning_content: "继续对话", content: "已按要求说明。" } }] });
+	});
+	t.after(async () => {
+		surge.route = url => url;
+		await up.close();
+	});
+	surge.reset();
+	surge.route = url => url.replace("https://api.deepseek.com", up.url).replace("https://generativelanguage.googleapis.com", up.url);
+
+	const args = { Provider: "deepseek", DeepSeekKey: "sk-ds", ImageProvider: "gemini", GeminiKey: "AIza-g" };
+	const first = await trigger({ body: ask("嘿Siri画一只小熊猫"), args });
+	assert.equal(first.json.content, "画好了一只小熊猫");
+	assert.ok(first.frames.some(f => f.event.endsWith("image_generator_call.completed")));
+	assert.equal(up.requests[0].body.tools.length, 3);
+	assert.equal(up.requests[0].body.tools[0].function.name, "generate_image");
+	assert.deepEqual(up.requests[0].body.tools.slice(1), DEEPSEEK_WEB_TOOLS);
+
+	const session = created(first.frames);
+	const second = await trigger({ args, url: FOLLOW_UP(session), body: followUp("这是什么动物", choiceOf(first.frames)) });
+	assert.equal(second.json.content, "已按要求说明。");
+});
+
+test("DeepSeek pro、创作与视觉智能均不带联网工具；视觉智能也不带画图工具；DeepSeek tools 被拒时退回普通对话", async t => {
+	const up = await startUpstream((req, res) => {
+		if (req.url === "/v1/chat/completions" && req.body.tools && JSON.stringify(req.body.messages).includes("拒收测试")) {
+			return reply(res, { error: { message: "Unsupported parameter: tools" } }, 400);
+		}
+		return reply(res, openaiReply(req.body.messages[1].content.includes?.("写") ? COMPOSED : "正常回答"));
+	});
+	t.after(async () => {
+		surge.route = url => url;
+		await up.close();
+	});
+	surge.reset();
+	surge.route = url => url.replace("https://api.deepseek.com", up.url);
+
+	await trigger({ args: { Provider: "deepseek", DeepSeekKey: "sk-ds", DeepSeekModel: "deepseek-v4-pro" } });
+	assert.equal("tools" in up.requests[0].body, false);
+
+	await trigger({ args: { Provider: "deepseek", DeepSeekKey: "sk-ds" }, body: writeAsk("写个请假条") });
+	assert.equal("tools" in up.requests[1].body, false);
+
+	await trigger({ args: { Provider: "deepseek", DeepSeekKey: "sk-ds", ImageProvider: "grok", GrokKey: "g" }, headers: { "user-agent": AGENTS.vision }, body: visionBody([IMG]) });
+	assert.equal("tools" in up.requests[2].body, false);
+
+	const fallback = await trigger({ args: { Provider: "deepseek", DeepSeekKey: "sk-ds" }, body: ask("拒收测试") });
+	assert.equal(fallback.json.content, "正常回答");
+	assert.ok("tools" in up.requests[3].body);
+	assert.equal("tools" in up.requests[4].body, false);
 });

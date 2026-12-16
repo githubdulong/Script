@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { surge } from "./surge-global.mjs";
-import { KEEP_CHARS, KEEP_MESSAGES, KEEP_MS, KEEP_PHOTO_CHARS, KEEP_SESSIONS, recallConversation, rememberConversation } from "../src/session.mjs";
+import { KEEP_CHARS, KEEP_MESSAGES, KEEP_MS, KEEP_PHOTO_CHARS, KEEP_REASONING_CHARS, KEEP_SESSIONS, recallConversation, rememberConversation } from "../src/session.mjs";
 import { IMAGE_GONE } from "../src/siri.mjs";
 
 const say = (role, text) => ({ role, parts: [{ type: "text", text }] });
@@ -176,4 +176,46 @@ test("存储写不进去（返回失败或抛错）：不抛出，返回 false�
 	}
 	assert.deepEqual(recallConversation("sess_a", 2), TALK);
 	assert.deepEqual(recallConversation("sess_b", 2), []);
+});
+
+test("思考内容 reasoning：原样存入与取回、单条超长会截断并计入 KEEP_CHARS 预算", () => {
+	surge.reset();
+	const withReasoning = [say("user", "分析一下"), { role: "assistant", parts: [{ type: "text", text: "结论" }], reasoning: "思".repeat(KEEP_REASONING_CHARS + 500) }];
+	assert.equal(rememberConversation("sess_r", withReasoning, 100), true);
+	const recalled = recallConversation("sess_r", 100);
+	assert.equal(recalled[1].reasoning.length, KEEP_REASONING_CHARS);
+	assert.equal(withReasoning[1].reasoning.length, KEEP_REASONING_CHARS + 500, "不改动传入对象");
+
+	// 大量 reasoning 也要计入 KEEP_CHARS：超过 2.4 万字时会从最早的回合丢弃
+	const rChunk = "想".repeat(KEEP_REASONING_CHARS);
+	const longTalk = [];
+	for (let i = 0; i < 8; i++) {
+		longTalk.push(say("user", `第${i}问`), { role: "assistant", parts: [{ type: "text", text: `第${i}答` }], reasoning: rChunk });
+	}
+	assert.equal(rememberConversation("sess_budget", longTalk, 200), true);
+	const budgetKept = recallConversation("sess_budget", 200);
+	const totalChars = budgetKept.reduce((s, m) => s + m.parts[0].text.length + (m.reasoning?.length ?? 0), 0);
+	assert.ok(totalChars <= KEEP_CHARS, `应受 KEEP_CHARS 限制：${totalChars}`);
+	assert.equal(budgetKept[0].role, "user");
+	assert.equal(budgetKept.at(-1).parts[0].text, "第7答");
+});
+
+test("照片与 reasoning 共存：同时保留照片和思考内容，照片超限降级时也完整保留 reasoning", () => {
+	surge.reset();
+	const talk = [withPhoto(1200, "看看这张图"), { role: "assistant", parts: [{ type: "text", text: "分析结果" }], reasoning: "推理链" }];
+	assert.equal(rememberConversation("sess_combo", talk, 10), true);
+	assert.deepEqual(recallConversation("sess_combo", 10), talk);
+
+	const { write } = globalThis.$persistentStore;
+	try {
+		globalThis.$persistentStore.write = (value, key) => value.length < 10_000 && write(value, key);
+		const bigTalk = [withPhoto(50_000, "大图"), { role: "assistant", parts: [{ type: "text", text: "结论" }], reasoning: "重要思考" }];
+		assert.equal(rememberConversation("sess_fallback", bigTalk, 20), true);
+	} finally {
+		globalThis.$persistentStore.write = write;
+	}
+	assert.deepEqual(recallConversation("sess_fallback", 20), [
+		{ role: "user", parts: [GONE, { type: "text", text: "大图" }] },
+		{ role: "assistant", parts: [{ type: "text", text: "结论" }], reasoning: "重要思考" },
+	]);
 });

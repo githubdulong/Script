@@ -65,19 +65,21 @@ function readRequest(raw, headers) {
 }
 
 /**
- * 请求模型。模型或中转不支持工具调用时，去掉工具再试一次（这时只能聊天，不能画图）。
+ * 请求模型。模型或中转不支持工具调用时，去掉工具再试一次（这时只能聊天，不能画图或用服务端原生工具）。
  * @param {object} cfg resolveConfig 的成功结果
  * @param {object[]} input 内部消息
- * @param {object[]|undefined} tools 可以让模型调用的工具
+ * @param {object[]|undefined} tools 可以让模型调用的客户端工具
  * @param {() => number} left 还剩多少秒
- * @returns {Promise<{text:string,toolCalls:object[]}>} 模型的回答
+ * @param {object[]|undefined} [serverTools] 服务商原生工具（如 DeepSeek 联网与读链接工具）
+ * @returns {Promise<{text:string,toolCalls:object[],annotations?:object[],reasoning?:string}>} 模型的回答
  */
-async function askModel(cfg, input, tools, left) {
+async function askModel(cfg, input, tools, left, serverTools) {
+	const hasTools = Boolean(tools?.length || serverTools?.length);
 	try {
-		return await callModel(cfg, input, { tools, timeout: left() });
+		return await callModel(cfg, input, { tools, serverTools, timeout: left() });
 	} catch (error) {
-		if (!tools || !toolsRejected(error) || left() < MIN_SECONDS) throw error;
-		log.warn("模型或中转不支持工具调用，改用普通对话（这样不能画图）");
+		if (!hasTools || !toolsRejected(error) || left() < MIN_SECONDS) throw error;
+		log.warn("模型或中转不支持工具调用，改用普通对话");
 		return callModel(cfg, input, { timeout: left() });
 	}
 }
@@ -135,7 +137,7 @@ async function see(cfg, messages, started) {
 	try {
 		const reply = await callModel(cfg, messages, { system: cfg.visionPrompt, timeout: secondsLeft(started, cfg.timeout) });
 		const text = reply.text.trim();
-		return text ? { ok: true, kind: "text", text } : failure(cfg, "模型没有返回内容。");
+		return text ? { ok: true, kind: "text", text, ...(reply.annotations?.length && { annotations: reply.annotations }) } : failure(cfg, "模型没有返回内容。");
 	} catch (error) {
 		return failure(cfg, reasonOf(error), imageHint(error));
 	}
@@ -155,14 +157,18 @@ async function converse(cfg, messages, started) {
 
 	let reply;
 	try {
-		reply = await askModel(cfg, input, cfg.image?.ok ? [IMAGE_TOOL] : undefined, left);
+		reply = await askModel(cfg, input, cfg.image?.ok ? [IMAGE_TOOL] : undefined, left, cfg.serverTools);
 	} catch (error) {
 		return failure(cfg, reasonOf(error), imageHint(error));
 	}
+	const reasoning = typeof reply.reasoning === "string" ? { reasoning: reply.reasoning } : {};
 	const call = reply.toolCalls.find(item => item.name === IMAGE_TOOL.name);
-	if (call) return drawImage(cfg, messages, call, reply.text, left);
+	if (call) {
+		const drawn = await drawImage(cfg, messages, call, reply.text, left);
+		return { ...drawn, ...reasoning };
+	}
 	const text = reply.text.trim();
-	return text ? { ok: true, kind: "text", text } : fail("模型没有返回内容。");
+	return text ? { ok: true, kind: "text", text, ...(reply.annotations?.length && { annotations: reply.annotations }), ...reasoning } : fail("模型没有返回内容。");
 }
 
 /**
@@ -190,9 +196,11 @@ function openSession(url, asked) {
  */
 function buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, session }) {
 	if (mode === "compose") return buildComposeBody({ text: outcome.text, refinements: outcome.refinements ?? BLANK_REFINEMENTS, contentKey, continueUrl, session });
-	if (feature === "vision") return buildSiriBody({ text: outcome.text, continueUrl, summary: visionSummary(outcome.text), model: SIRI_VISION_MODEL_ID, session });
+	if (feature === "vision") return buildSiriBody({ text: outcome.text, continueUrl, summary: visionSummary(outcome.text), model: SIRI_VISION_MODEL_ID, session, annotations: outcome.annotations });
 	const summary = deriveSummary(messages);
-	return outcome.ok && outcome.kind === "image" ? buildSiriImageBody({ ...outcome.image, caption: outcome.text, summary, continueUrl, session }) : buildSiriBody({ text: outcome.text, continueUrl, summary, session });
+	return outcome.ok && outcome.kind === "image"
+		? buildSiriImageBody({ ...outcome.image, caption: outcome.text, summary, continueUrl, session })
+		: buildSiriBody({ text: outcome.text, continueUrl, summary, session, annotations: outcome.annotations });
 }
 
 /**
@@ -234,7 +242,7 @@ export async function run() {
 		if (outcome.ok) {
 			// 模型看不见照片就不存：存了也用不上，还占着本地存储
 			const talk = cfg.vision ? messages : stripImages(messages, IMAGE_GONE);
-			rememberConversation(session.id, [...talk, { role: "assistant", parts: [{ type: "text", text: outcome.text }] }]);
+			rememberConversation(session.id, [...talk, { role: "assistant", parts: [{ type: "text", text: outcome.text }], ...(typeof outcome.reasoning === "string" && { reasoning: outcome.reasoning }) }]);
 		}
 
 		const continueUrl = cfg.site || FALLBACK_SITE;

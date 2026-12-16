@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { surge } from "./surge-global.mjs";
 import { resolveConfig } from "../src/config.mjs";
 import { IMAGE_TOOL } from "../src/image.mjs";
-import { UpstreamError, buildRequest, callModel, endpoint, failureText, fetchWithRetry, notJsonError, parseResponse, toolsRejected } from "../src/llm.mjs";
+import { MAX_CITATIONS, UpstreamError, buildRequest, callModel, endpoint, extractAnnotations, failureText, fetchWithRetry, notJsonError, parseResponse, toolsRejected } from "../src/llm.mjs";
+import { DEEPSEEK_WEB_TOOLS } from "../src/providers.mjs";
 import { describeNow } from "../src/now.mjs";
 import { reply, startUpstream, stubHttp } from "./helpers.mjs";
 
@@ -373,4 +374,122 @@ test("callModel：上游回 503 会自动重发一次（这里真等 1 秒），
 	assert.equal((await callModel(cfg, [text("ping")])).text, "重试成功");
 	assert.ok(Date.now() - started >= 900, "默认真的会等");
 	assert.equal(seen.length, 2);
+});
+
+test("buildRequest：serverTools 单独或与客户端工具合并进 tools，DeepSeek 多轮回传 reasoning_content；别家与关思考模型不加", () => {
+	const ds = resolveConfig({ Provider: "deepseek", DeepSeekKey: "sk-ds" });
+	const onlyServer = JSON.parse(buildRequest(ds, "s", [text("搜索 DeepSeek")], { serverTools: ds.serverTools }).body);
+	assert.deepEqual(onlyServer.tools, DEEPSEEK_WEB_TOOLS);
+
+	const history = [text("第一问"), { role: "assistant", parts: [{ type: "text", text: "第一答" }], reasoning: "思考过程" }, text("追问")];
+	const merged = JSON.parse(buildRequest(ds, "s", history, { tools: [IMAGE_TOOL], serverTools: ds.serverTools }).body);
+	assert.deepEqual(merged.tools, [{ type: "function", function: { name: "generate_image", description: IMAGE_TOOL.description, parameters: IMAGE_TOOL.parameters } }, ...DEEPSEEK_WEB_TOOLS]);
+	assert.equal(merged.messages[2].reasoning_content, "思考过程");
+
+	const missingReasoning = [text("q"), { role: "assistant", parts: [{ type: "text", text: "a" }] }, text("q2")];
+	const filled = JSON.parse(buildRequest(ds, "s", missingReasoning, { serverTools: ds.serverTools }).body);
+	assert.equal(filled.messages[2].reasoning_content, "", "开启思考且带 tools 时缺省补空串防止 400");
+
+	const pro = resolveConfig({ Provider: "deepseek", DeepSeekKey: "sk-ds", DeepSeekModel: "deepseek-v4-pro" });
+	const proReq = JSON.parse(buildRequest(pro, "s", missingReasoning, { tools: [IMAGE_TOOL] }).body);
+	assert.equal("reasoning_content" in proReq.messages[2], false, "deepseek-v4-pro 关闭思考不补 reasoning_content");
+
+	const grok = resolveConfig({ Provider: "grok", GrokKey: "g" });
+	const grokReq = JSON.parse(buildRequest(grok, "s", history).body);
+	assert.equal("reasoning_content" in grokReq.messages[2], false);
+
+	const empty = JSON.parse(buildRequest(ds, "s", [text("你好")], { tools: [], serverTools: [] }).body);
+	assert.equal("tools" in empty, false);
+});
+
+test("extractAnnotations / parseResponse：统一提取各格式网址引用并去重、过滤非法链接，保留 DeepSeek 思考内容与前置保活", () => {
+	// DeepSeek Chat Completions（含前置换行保活、reasoning_content、server_tool_calls、annotations）
+	const dsBody = `\n\n${JSON.stringify({
+		choices: [
+			{
+				finish_reason: "stop",
+				message: {
+					role: "assistant",
+					reasoning_content: "先检索官方发布记录",
+					content: "DeepSeek V4.1 支持原生搜索。",
+					annotations: [
+						{ type: "url_citation", url_citation: { url: "https://api-docs.deepseek.com/a", title: "  DeepSeek \n 文档  ", start_index: 0, end_index: 10 } },
+						{ type: "url_citation", url_citation: { url: "https://api-docs.deepseek.com/a", title: "重复URL应去掉" } },
+						{ type: "url_citation", url_citation: { url: "https://api-docs.deepseek.com/b", title: "" } },
+						{ type: "url_citation", url_citation: { url: "ftp://invalid.test/x", title: "非http" } },
+					],
+					server_tool_calls: [{ index: 0, calls: [{ index: 0, type: "deepseek_web_search", status: "completed" }] }],
+				},
+			},
+		],
+	})}`;
+	assert.deepEqual(parseResponse(200, dsBody), {
+		text: "DeepSeek V4.1 支持原生搜索。",
+		toolCalls: [],
+		reasoning: "先检索官方发布记录",
+		annotations: [
+			{ type: "url_citation", url_citation: { index: 0, title: "DeepSeek 文档", url: "https://api-docs.deepseek.com/a" } },
+			{ type: "url_citation", url_citation: { index: 1, title: "https://api-docs.deepseek.com/b", url: "https://api-docs.deepseek.com/b" } },
+		],
+	});
+
+	// OpenAI Responses API 扁平 url_citation
+	const resp = parseResponse(
+		200,
+		JSON.stringify({
+			output: [
+				{
+					type: "message",
+					role: "assistant",
+					content: [{ type: "output_text", text: "参考", annotations: [{ type: "url_citation", url: "https://openai.com/news", title: "OpenAI News" }] }],
+				},
+			],
+		}),
+	);
+	assert.deepEqual(resp.annotations, [{ type: "url_citation", url_citation: { index: 0, title: "OpenAI News", url: "https://openai.com/news" } }]);
+
+	// Anthropic Messages + 顶层 citations 字符串数组
+	const anth = parseResponse(
+		200,
+		JSON.stringify({
+			type: "message",
+			content: [{ type: "text", text: "来自 Claude", citations: [{ type: "web_search_result_location", url: "https://anthropic.com/a", title: "Anthropic" }] }],
+			citations: ["https://perplexity.ai/x", "https://anthropic.com/a"],
+		}),
+	);
+	assert.deepEqual(anth.annotations, [
+		{ type: "url_citation", url_citation: { index: 0, title: "Anthropic", url: "https://anthropic.com/a" } },
+		{ type: "url_citation", url_citation: { index: 1, title: "https://perplexity.ai/x", url: "https://perplexity.ai/x" } },
+	]);
+
+	// 上限 MAX_CITATIONS
+	const many = extractAnnotations({ citations: Array.from({ length: MAX_CITATIONS + 5 }, (_, i) => `https://example.com/${i}`) });
+	assert.equal(many.length, MAX_CITATIONS);
+
+	// 强行流式 SSE 回退时也能聚合引用与思考内容
+	const sse = [
+		'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"答"}}',
+		'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"citations_delta","citation":{"url":"https://docs.test/1","title":"引用1"}}}',
+		"data: [DONE]",
+		"",
+	].join("\n\n");
+	assert.deepEqual(parseResponse(200, sse), { text: "答", toolCalls: [], annotations: [{ type: "url_citation", url_citation: { index: 0, title: "引用1", url: "https://docs.test/1" } }] });
+
+	// 混合 server_tool_calls + generate_image 与 200 内嵌 error
+	const mixed = JSON.stringify({
+		choices: [
+			{
+				finish_reason: "tool_calls",
+				message: {
+					role: "assistant",
+					reasoning_content: "画图思路",
+					content: null,
+					server_tool_calls: [{ index: 0, calls: [{ index: 0, type: "deepseek_web_search", status: "completed" }] }],
+					tool_calls: [{ id: "call_1", type: "function", function: { name: "generate_image", arguments: JSON.stringify({ prompt: "a crane", caption: "仙鹤" }) } }],
+				},
+			},
+		],
+	});
+	assert.deepEqual(parseResponse(200, mixed), { text: "", toolCalls: [{ name: "generate_image", arguments: { prompt: "a crane", caption: "仙鹤" } }], reasoning: "画图思路" });
+	assert.throws(() => parseResponse(200, `\n${JSON.stringify({ error: { message: "midstream failed" } })}`), /上游报错：midstream failed/);
 });

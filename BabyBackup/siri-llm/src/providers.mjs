@@ -1,5 +1,8 @@
 import { customProviderId, parseProviderId } from "./custom.mjs";
 
+/** DeepSeek 原生联网搜索与读链接工具（仅 deepseek-flash 系列支持，由 DeepSeek 服务端自动执行） */
+export const DEEPSEEK_WEB_TOOLS = [{ type: "deepseek_web_search" }, { type: "deepseek_read_url" }];
+
 /**
  * 内置服务商表。想再兼容一家，在这里加一行即可（OpenAI 兼容的也可以直接用 relay）。
  *
@@ -9,6 +12,8 @@ import { customProviderId, parseProviderId } from "./custom.mjs";
  * - vision：模型能否看图。为 false 时，图片会先被换成一句文字说明，避免模型瞎编
  * - textOnly：能看图的服务商里，个别不能看图的型号（模型名匹配就当不能识图）
  * - body：对话请求里固定带的额外参数，参数是模型名，返回 {} 表示不带
+ * - serverTools：对话时和客户端工具一起放进 `tools` 的服务商原生工具（数组或 `(model) => object[]`）
+ * - preserveReasoning：多轮带工具对话时是否保留并回传助手思考内容（`reasoning_content`）
  * - site：响应里 continue_url 指向的网页（继续对话的入口）
  * - maxTokensField：设置「最多生成多少 token」时用的字段名，默认 max_tokens
  * - image：这家有画图接口，一般是 OpenAI 风格的 /images/generations（Gemini 例外，走原生接口，见 image.mjs）。
@@ -65,8 +70,11 @@ export const PROVIDERS = {
 		model: "deepseek-flash",
 		vision: true,
 		textOnly: /^deepseek-v4-pro/i,
-		// 默认开思考，而带工具的请求要回传全部历史思考内容，否则 400；关掉思考，和原来的 deepseek-chat 一样
-		body: () => ({ thinking: { type: "disabled" } }),
+		// deepseek-flash 开启原生联网工具并与画图工具共存时必须保持思考模式（关闭思考混用客户端工具会 400）；
+		// 多轮对话通过 session.mjs 持久化回传 reasoning_content 避免 400；其余型号（如 deepseek-v4-pro）仍关闭思考。
+		body: model => (/^deepseek-(?:v4\.1-)?flash\b/i.test(model) ? {} : { thinking: { type: "disabled" } }),
+		serverTools: model => (/^deepseek-(?:v4\.1-)?flash\b/i.test(model) ? DEEPSEEK_WEB_TOOLS : []),
+		preserveReasoning: true,
 		site: "https://chat.deepseek.com",
 	},
 	// 地址、格式、模型名都由用户在模块参数里填

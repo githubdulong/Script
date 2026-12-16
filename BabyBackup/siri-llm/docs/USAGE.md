@@ -160,6 +160,8 @@ Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图�
 - 对话模型要支持工具调用（这几家的官方接口都支持，中转要看它背后接的模型）。不支持时，脚本会去掉工具再试一次，这时只能聊天、不能画图。
 - GPT 的 `gpt-6.2-sol` 等型号在 Chat Completions 里不能带工具。要画图就用默认的 `gpt-6-luna`，或者在自定义服务商里选 OpenAI Responses 格式。
 - Claude、DeepSeek 自己不能画图，可以用它们对话、用别家画图。
+- **DeepSeek 原生联网搜索与读链接**：选用内置 `DeepSeek` 且模型为 `deepseek-flash`（或 `deepseek-v4.1-flash*`）时，Siri 对话会自动附上 `deepseek_web_search` 与 `deepseek_read_url` 并保持默认思考模式，以便与画图工具 `generate_image` 共存；连续追问时会自动把上一轮思考内容（`reasoning_content`）存进本地会话并回传，避免携带工具多轮报 400。`deepseek-v4-pro`、写作工具与视觉智能不会启用联网工具，仍保持关闭思考。深度思考搜索加上画图耗时较长，建议将 `Timeout` 调到 `100`～`110` 秒。
+- **联网引用卡片透传**：当上游在响应中返回标准网页引用（Chat Completions `message.annotations`、Responses API `output[].content[].annotations`、Messages API `citations` 或顶层 `citations`）时，模块会统一规范为 `url_citation` 并通过 `text.annotations[].added` 写入 Siri 响应，在界面底部显示来源卡片。
 - 本地最多保留最近 5 张图（合计约 18 MB 以内），单张不能超过 9 MB。
 - 画图比对话慢，建议 `Timeout` 设到 60 秒以上。对话和画图共用这一个时间额度；画图的生成和下载加起来不超过它。
 - 要让 Surge 能拦下图片请求，模块会把 `yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com` 加进 MITM 主机名。千问真实生成的图片路径不一样，不会被拦。
@@ -334,7 +336,7 @@ iOS 的写作工具里的「撰写」也用千问。它和 Siri 发到同一个�
 ## 已知限制
 
 - **要等模型写完才会显示。** Surge 的脚本只能一次性返回整个响应，没有逐字出现的效果。写长文请用速度快的模型，并把 `Timeout` 调大。
-- **没有联网、文件、紧急呼叫这些工具。** Siri 请求里带的这几个工具声明会被忽略。问天气、新闻这类需要实时数据的问题，模型可能会编造答案。
+- **除内置 DeepSeek（`deepseek-flash`）外，默认不开启联网搜索，也不用 Siri 自己的文件、紧急呼叫工具。** Siri 请求里带的这些服务端工具声明会被忽略；用内置 DeepSeek `deepseek-flash` 进行 Siri 对话时会自动启用 DeepSeek 原生联网搜索和读链接，如果其他服务商（如自定义网关或带引用返回的搜索模型）返回了标准 `url_citation` 引用，模块也会将其透传为 Siri 来源卡片。
 - **真机上验证过文字回答**（iOS 27.3 的 Siri 能正常显示，Surge 和 Loon 都试过）。续聊和 Gemini 画图的写法由 [@Rabbit-Spec](https://github.com/Rabbit-Spec) 在 iOS 和 Mac 上测试过。其余画图（Siri 能不能从本地地址取到图片）和设置页的账号名还没有在真机上验证。
 - **Quantumult X、Stash 的脚本没有在真机上用过。** Quantumult X 的远程重写导入由 [@macdaox](https://github.com/macdaox) 在真机上试过，正常；配置文件的写法对照各家官方文档，脚本在模拟的运行环境里跑过。没验证的有：Quantumult X 的「原样放行」和存大图、Stash 磁贴点一下跳到面板、Stash 的覆写参数（表单显示，以及脚本的 `argument` 里 `${args.名称|json}` 能不能被代入：官方文档只给了定时脚本的例子）。
 - **Quantumult X 上，模型最好在 10 秒内答完。** 官方示例配置写明，脚本发请求（`$task.fetch`）默认 10 秒超时，没有写怎么调大，所以把 `Timeout` 调大不一定有用。这一条依据官方说明，没有在真机上量过。答得慢的模型和画图可能被中途断开，提示「连不上模型服务」；请选响应快的模型，或在设置里调低「回答长度上限」。
