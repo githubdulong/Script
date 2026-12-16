@@ -198,17 +198,14 @@ test("设置面板（打包后）：入口直接跳到面板页；页面脚本�
 	const [glassScript, script] = scriptsOf(page.response.body);
 	assert.ok(isAscii(glassScript) && isAscii(script), "打包后放进页面的脚本全是 ASCII");
 
-	// 压缩后的玻璃脚本在假浏览器里也能画
+	// 压缩后的主题脚本在假浏览器里能正常切换高斯模糊 / 简约主题并联动 Safari 顶栏颜色
 	const look = createGlassEnv();
 	look.run(glassScript);
-	look.runTimers(); // 脚本把建画布延后到定时器里
-	assert.equal(look.api().supported(), true);
-	look.el("card", [16, 100, 358, 300]);
-	look.mutate();
-	look.frame();
-	assert.equal(look.lensCanvases().length, 1);
-	assert.deepEqual(look.missing, []);
-	assert.ok(look.draws.every(draw => draw.unset.length === 0), "打包后着色器里声明的 uniform 还是都设了");
+	assert.equal(look.api().look().theme, "glass");
+	assert.deepEqual(look.themeColors(), ["#eef2f6", "#eef2f6", "#0f131a"]);
+	look.api().set({ theme: "minimal" });
+	assert.equal(look.documentElement.classList.contains("theme-minimal"), true);
+	assert.deepEqual(look.themeColors(), ["#f2f2f7", "#f2f2f7", "#000000"]);
 
 	// 页面脚本的请求交给打包后的面板脚本处理（走路由、令牌检查、跨站检查）
 	const transport = async (action, init) => {

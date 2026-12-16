@@ -71,7 +71,7 @@ test("renderPanel：自己搭的中转没填密钥时有说明", () => {
 
 test("renderPanel：绘图一行：已配好显示服务商和模型，没配好说明原因", () => {
 	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" }), {}))[2], "绘图  Grok · grok-imagine-image-2.0");
-	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "openai" }), {}))[2], "绘图  配置有误：GPT 的密钥（OpenAIKey）没填，画图要用它。");
+	assert.equal(rows(renderPanel(resolveConfig({ GrokKey: "xai-abcdefghijkl", ImageProvider: "openai" }), {}))[2], "绘图  配置有误：ChatGPT 的密钥（OpenAIKey）没填，画图要用它。");
 });
 
 /** 假的 DeepSeek：对话接口回 pong，余额接口回 110 元；官方域名指到它 */

@@ -105,7 +105,7 @@ test("state：绘图配置的问题单独说明，不受对话配置是否完整
 	fresh({ Provider: "grok", ImageProvider: "openai" });
 	let view = await api("state");
 	assert.equal(view.config.ok, false);
-	assert.deepEqual(view.config.image, { ok: false, error: "GPT 的密钥没填，画图要用它。" });
+	assert.deepEqual(view.config.image, { ok: false, error: "ChatGPT 的密钥没填，画图要用它。" });
 
 	fresh({ Provider: "grok", GrokKey: "xai-abcdefghijkl", ImageProvider: "grok" });
 	view = await api("state");
@@ -315,7 +315,7 @@ test("models：给绘图列模型时用绘图服务商的地址和密钥（OpenA
 	assert.equal(up.requests[0].headers.authorization, "Bearer img-key");
 
 	assert.deepEqual(await api("models", { target: "image" }), { ok: false, error: "还没有选绘图的服务商。" });
-	assert.deepEqual(await api("models", { target: "image", values: { ImageProvider: "openai" } }), { ok: false, error: "GPT 的密钥没填，画图要用它。" });
+	assert.deepEqual(await api("models", { target: "image", values: { ImageProvider: "openai" } }), { ok: false, error: "ChatGPT 的密钥没填，画图要用它。" });
 });
 
 test("models：上游报错时返回原因；策略来自草稿", async t => {

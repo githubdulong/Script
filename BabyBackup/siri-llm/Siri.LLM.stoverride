@@ -1,5 +1,5 @@
 name: 'Siri 大模型'
-desc: '把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / GPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在覆写参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。'
+desc: '把 Siri 的通用问答和画图改成用你自己的大模型，写作工具和视觉智能也一并接管，每一项都能单独开关。支持 Grok / Claude / ChatGPT / Gemini / DeepSeek 和 OpenAI 兼容中转，设置面板里还能添加自己的服务商。密钥和模型名可以在覆写参数里填，也可以在设置面板里改：iOS 设置 > 千问 > 反馈与申诉。状态看首页的磁贴。'
 author: 'baby'
 homepage: 'https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm'
 icon: 'https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png'
@@ -19,7 +19,7 @@ arguments:
       - value: 'claude'
         label: 'Claude（Anthropic）'
       - value: 'openai'
-        label: 'GPT（OpenAI）'
+        label: 'ChatGPT（OpenAI）'
       - value: 'gemini'
         label: 'Gemini（Google）'
       - value: 'deepseek'
@@ -46,11 +46,11 @@ arguments:
     default: 'claude-sonnet-5-5'
   OpenAIKey:
     type: input
-    title: '[GPT] 密钥'
+    title: '[ChatGPT] 密钥'
     description: '在官方开发者平台创建，网页版的订阅登录不能用。'
   OpenAIModel:
     type: input
-    title: '[GPT] 模型名称'
+    title: '[ChatGPT] 模型名称'
     description: '改成你的账号能用的模型。'
     default: 'gpt-6-luna'
   GeminiKey:
