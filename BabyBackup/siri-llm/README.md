@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Stash-%E6%94%AF%E6%8C%81-purple?style=flat-square" alt="Stash">
 </p>
 
-> 作者：baby。当前由 [githubdulong/Script](<https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm>) 的 `BabyBackup/siri-llm` 目录备份维护。
+> 作者：baby。项目已迁移到 [SirilLM/siri-llm](<https://github.com/SirilLM/siri-llm>)，自 12 月 16 日起更新和维护都在那里。
 
 Surge、Loon、Quantumult X、Stash 通用：把 Siri 的通用问答和画图改成用你自己的大模型，不需要服务器。
 

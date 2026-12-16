@@ -30,7 +30,9 @@ src/main.mjs         对话脚本：解析 Siri 请求 → 问模型 → （画�
 src/account.mjs      账号信息脚本：生成账号名
 src/serve-image.mjs  本地图片脚本：返回存好的图片
 src/panel.mjs        Surge 面板脚本
-src/notify.mjs       发通知（$notification，Quantumult X 用 $notify；发不出去也不影响脚本）
+src/notify.mjs       发通知（$notification，Quantumult X 用 $notify；发不出去也不影响脚本）；给了网址就带上点击打开的参数
+src/notice.mjs       迁移通知：弹一次，点击打开新仓库
+src/notice-info.mjs  迁移通知的仓库地址和通知 id（不放进 constants.mjs，否则面板脚本的打包结果也会跟着变）
 src/web.mjs          设置面板脚本：路由、入口跳转、令牌和跨站检查
 src/web-api.mjs      设置面板的后端接口（状态、保存、测试、模型列表、画图测试、余额……）
 src/web-auth.mjs     设置面板的访问令牌
@@ -87,6 +89,7 @@ test/stash-arguments.test.mjs  按官方文档核对 Stash 覆写参数的声明
 - 断流重发：连接被复用时，如果对方已经把它关掉，会报 `EOF`、`Connection reset by peer` 之类的错，原样重发一次通常就通（`src/llm.mjs` 的 `fetchWithRetry`，对话、画图、下载都走它）。只认这类错误：超时、DNS、证书不重发；剩下的时间不到 10 秒也不重发。不加 `Connection: close`，HTTP/2 不允许这个头。
 - 上游忙：抓包里 Gemini 回过一次 503（`UNAVAILABLE`，「This model is currently experiencing high demand」）。`fetchWithRetry` 对 503 隔 1 秒（util 的 `wait`，Surge 手册确认脚本支持 `setTimeout`）再发一次，同样只一次、剩不到 10 秒不发，重发的超时是剩下的秒数减去等的 1 秒。只认 503：429（限流）、502 / 504（网关）、529（Claude 过载）不重发，要加再说。日志里会有「上游回 503（太忙），1 秒后重发一次」。
 - Quantumult X 的请求超时：官方 `sample.conf` 写明 `$task.fetch` 默认 10 秒超时，文档没有给调大的办法。util 的 `fetch` 把 `Timeout` 换算成毫秒放进请求对象的 `timeout` 字段，并另设定时器兜底；QX 认不认这个字段没验证过，所以 `Timeout` 在 QX 上只确定能缩短。下载图片的二进制请求（`src/deps.mjs`）不带这个字段。要验证：QX 里用一个答得超过 10 秒的模型，`Timeout` 设 60，看是不是 10 秒左右断开，断开时报「连不上模型服务」。
+- 迁移通知（12 月 16 日项目迁到组织仓库）：请求、账号、设置面板三个脚本一开始都调 `announceMove()`，谁先跑谁弹，弹过就把 `NOTICE_ID` 记在存储的 `SiriLLMNotice` 里，之后不再弹；标记写不进存储就不弹，免得每次都弹。换一个 `NOTICE_ID` 和文字，所有设备会再弹一次。不需要了就删掉三处调用、`src/notice.mjs`、`src/notice-info.mjs`，并去掉 `test/surge-env.mjs`、`test/platform-env.mjs` 里一开始就记着「已看过」的那一行。点击打开的参数：Surge 照手册（`action: "open-url"` 加 `url`，Surge iOS 5.11.0 起）；Loon、Quantumult X、Stash 照 util 的通知适配（`openUrl`、`open-url`、Surge 写法），Stash 文档只写了第四个参数叫 `info`、没写字段。都没有在真机上试过。
 
 ## 自己托管脚本
 
