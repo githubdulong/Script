@@ -17,7 +17,7 @@
 ## 🧩 支持平台
 
 <p align="center">
-  <a href="https://t.me/QuanXApp"><img src="https://img.shields.io/badge/QuantumultX-111827?style=for-the-badge" alt="QuantumultX" /></a>
+  <a href="https://t.me/QuanXApp"><img src="https://img.shields.io/badge/QuantumultX-4b5563?style=for-the-badge" alt="QuantumultX" /></a>
   <a href="https://t.me/SurgeCommunity"><img src="https://img.shields.io/badge/Surge-2563eb?style=for-the-badge" alt="Surge" /></a>
   <a href="https://t.me/Loon0x00"><img src="https://img.shields.io/badge/Loon-0ea5e9?style=for-the-badge" alt="Loon" /></a>
   <a href="https://t.me/scriptable_CN"><img src="https://img.shields.io/badge/Scriptable-8b5cf6?style=for-the-badge" alt="Scriptable" /></a>
