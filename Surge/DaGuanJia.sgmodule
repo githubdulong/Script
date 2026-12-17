@@ -1,0 +1,49 @@
+#!name=微信广告
+#!desc=达管家小程序VIP会员伪造+广告屏蔽+Tab开关
+#!author=MuTu
+#!category=去广告
+#!arguments=VIP:1,SHIELD_AD:1,SHIELD_SPLASH:1,AD_BANNER:0,AD_OPENDOOR:0,AD_OPENSCREEN:0,AD_APP_BANNER:0,AD_APP_OPENDOOR:0,TAB_PARKING:0,TAB_CHARGE:0,FEAT_HAVELOOK:0,FEAT_ALARM:0,FEAT_IM:0,FEAT_OPENCARD:0,FEAT_OLD_OPENDOOR:0,HIDE_MENU:0,HIDE_FANGYI_MENU:0
+#!arguments-desc=[参数设置] 1=开启 0=关闭\n▪︎ VIP: 纯净版会员伪造（默认开启）\n▪︎ SHIELD_AD: 首页广告屏蔽（默认开启）\n▪︎ SHIELD_SPLASH: 开屏广告屏蔽（默认开启）\n▪︎ AD_BANNER: 首页横幅广告位ID（默认0无效ID）\n▪︎ AD_OPENDOOR: 开门页广告位ID（默认0无效ID）\n▪︎ AD_OPENSCREEN: 开屏广告位ID（默认0无效ID）\n▪︎ AD_APP_BANNER: App端横幅广告位ID（默认0无效ID）\n▪︎ AD_APP_OPENDOOR: App端开门广告位ID（默认0无效ID）\n▪︎ TAB_PARKING: 停车tab显示（默认隐藏）\n▪︎ TAB_CHARGE: 充电tab显示（默认隐藏）\n▪︎ FEAT_HAVELOOK: 逛逛入口（默认关闭）\n▪︎ FEAT_ALARM: 报警入口（默认关闭）\n▪︎ FEAT_IM: 即时通讯入口（默认关闭）\n▪︎ FEAT_OPENCARD: 手机开卡入口（默认关闭）\n▪︎ FEAT_OLD_OPENDOOR: 旧版开门入口（默认关闭）\n▪︎ HIDE_MENU: 隐藏菜单（默认关闭）\n▪︎ HIDE_FANGYI_MENU: 隐藏防疫菜单（默认关闭）
+
+[Rule]
+# 广告：拦截微信广告视频素材
+URL-REGEX,^https?://[^/]+/.*/ads_svp_video__,REJECT
+
+[Body Rewrite]
+# VIP：会员状态 0非会员→1纯净版会员
+http-response ^https://app-api\.thinmoo\.com/appUser/app/getAppInfo "appAdMember":"0" "appAdMember":"{{{VIP}}}"
+# 广告：首页广告屏蔽开关
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isShieldAppAd":0 "isShieldAppAd":{{{SHIELD_AD}}}
+# 广告：开屏广告屏蔽开关
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isShieldAppSplashAd":0 "isShieldAppSplashAd":{{{SHIELD_SPLASH}}}
+# 广告：首页横幅广告位ID
+http-response ^https://app-api\.thinmoo\.com/(appHomePage/app/getHomePageData|platPlatformParam/app/getPlatformParam) "adpidMiniBanner":"adunit-[0-9a-f]+" "adpidMiniBanner":"{{{AD_BANNER}}}"
+# 广告：开门页广告位ID
+http-response ^https://app-api\.thinmoo\.com/(appHomePage/app/getHomePageData|platPlatformParam/app/getPlatformParam) "adpidMiniOpenDoor":"adunit-[0-9a-f]+" "adpidMiniOpenDoor":"{{{AD_OPENDOOR}}}"
+# 广告：开屏广告位ID
+http-response ^https://app-api\.thinmoo\.com/(appHomePage/app/getHomePageData|platPlatformParam/app/getPlatformParam) "adpidMiniOpenScreen":"wx:adunit-[0-9a-f]+;" "adpidMiniOpenScreen":"{{{AD_OPENSCREEN}}}"
+# 广告：App端横幅广告位ID
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "adpidAppBanner":"[0-9]+" "adpidAppBanner":"{{{AD_APP_BANNER}}}"
+# 广告：App端开门广告位ID
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "adpidAppOpenDoor":"[0-9]+" "adpidAppOpenDoor":"{{{AD_APP_OPENDOOR}}}"
+# tab：停车tab（默认隐藏，改1显示）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isEnableParking":[01] "isEnableParking":{{{TAB_PARKING}}}
+# tab：充电tab（默认隐藏，改1显示）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isEnableCharge":[01] "isEnableCharge":{{{TAB_CHARGE}}}
+# 入口：逛逛（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isEnableHaveLook":0 "isEnableHaveLook":{{{FEAT_HAVELOOK}}}
+# 入口：报警（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isEnableAlarm":0 "isEnableAlarm":{{{FEAT_ALARM}}}
+# 入口：即时通讯/物业聊天（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isAppOpenInstantMessaging":0 "isAppOpenInstantMessaging":{{{FEAT_IM}}}
+# 入口：手机开卡（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isSupportOpenCard":0 "isSupportOpenCard":{{{FEAT_OPENCARD}}}
+# 入口：旧版开门（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isEnableOldOpenDoor":0 "isEnableOldOpenDoor":{{{FEAT_OLD_OPENDOOR}}}
+# 界面：隐藏菜单（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isShieldMenu":0 "isShieldMenu":{{{HIDE_MENU}}}
+# 界面：隐藏防疫菜单（默认关闭）
+http-response ^https://app-api\.thinmoo\.com/appHomePage/app/getHomePageData "isShieldFangYiMenu":0 "isShieldFangYiMenu":{{{HIDE_FANGYI_MENU}}}
+
+[MITM]
+hostname = %APPEND% app-api.thinmoo.com
